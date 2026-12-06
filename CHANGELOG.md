@@ -4,6 +4,15 @@ All work is grouped in the blocks it was done in. Each block was checked by the 
 
 ## 6 December 2026
 
+### Android Block 1 — Local Room database
+
+- Added Room (`2.7.1`) + KSP (`2.1.20-2.0.1`) with 5 tables and stable UUID primary keys: `tasks`, `categories`, `recurring_series`, `task_occurrences`, and `reminders`.
+- Enforced relational rules in the schema: deleting a category sets `tasks.categoryId` to `NULL` (Uncategorized), deleting a task cascades to occurrences and reminders, and a unique `(seriesId, occurrenceDateIso)` index prevents duplicate recurring occurrences across clock/timezone shifts. Never uses destructive migration fallback.
+- Exported Room schema v1 to `android/app/schemas/com.smlist.app.data.db.SmsListDatabase/1.json`.
+- Added temporary monochrome Block 1 debug screen to add and list tasks backed live by Room.
+- Added unit tests (`StableIdAndConvertersTest`) and on-device Room migration/relation tests (`SmsListDatabaseTest` via `MigrationTestHelper`), all passing on Galaxy S24 Ultra (`SM-S928B`, Android 17).
+- Bumped `versionCode = 2` (`0.2.0-block1`), passed S1/S2/S9 manifest checks, and installed the signed release APK on the S24 Ultra.
+
 ### Android Block 0 — Decisions, skeleton app, signing, icon, and security base
 
 - Decisions recorded: **D1** Samsung Galaxy S24 Ultra (`SM-S928B`, Android 17 / API 37, One UI 9.0), **D2** minimum Android 8.0 (API 26), **D3** personally signed APK, package `com.smlist.app`.
