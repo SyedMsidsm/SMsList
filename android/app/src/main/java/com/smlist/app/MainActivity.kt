@@ -299,7 +299,8 @@ class MainActivity : ComponentActivity() {
                                                         updatedAtEpochMs = now,
                                                     ),
                                                 )
-                                                overlayName = OverlayScreen.DETAILS.name
+                                                selectedTaskId = null
+                                                overlayName = OverlayScreen.NONE.name
                                             } else {
                                                 val newId = newStableId()
                                                 db.taskDao().insert(
