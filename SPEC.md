@@ -1,6 +1,8 @@
 # Sms List — product specification
 
-Version 1.0 · 6 December 2026 · Status: planning and design
+Version 1.1 · 6 December 2026 · Status: planning and design
+
+Changes in 1.1: added [Security and privacy requirements](#security-and-privacy-requirements), [Data-loss risks](#data-loss-risks), [Open decisions for the owner](#open-decisions-for-the-owner), Android sound/channel constraints, and clarified rules marked **Proposed default**. The build is split into checkable blocks in [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md). Items marked **Proposed** are not approved features until the owner confirms them.
 
 ## Objective and boundary
 
@@ -72,6 +74,8 @@ The design prototype demonstrates this hierarchy with sample data; its simplifie
 - Rescheduling changes the plan. When moving a deadline with a scheduled start, preserve their offset and show both resulting times before confirmation.
 - Ordinary task schedules use local wall-clock time. Duration-based snooze uses elapsed time. Recalculate future reminders when device time or timezone changes.
 - A repeated local time must generate one occurrence, not two. For a nonexistent time during a clock change, use the next valid local instant. Persist occurrence identity to prevent duplicates.
+- **Proposed default — date-only deadlines and reminders:** a reminder anchored to a date-only deadline fires at 9:00 AM local time on that day (configurable in Settings). The editor shows the resulting time so it is never a surprise.
+- **Proposed default — travelling:** store schedules as local date/time without a fixed zone, so “9 AM” stays 9 AM in the new timezone. Duration-based snoozes keep counting real elapsed time.
 
 ## Repeating tasks
 
@@ -87,9 +91,11 @@ Missed occurrences stay unfinished and are grouped under their series in Overdue
 - Support configurable advance time, a reminder at the chosen anchor, and a custom time. Deliver only explicitly configured reminders.
 - Preset snooze durations include 5, 10, and 30 minutes; a 1-hour preset is also shown in the design. Permit a custom duration or any future date/time.
 - Snooze replaces the next reminder for that occurrence without moving the task deadline. Show the snoozed-until time and a warning when it is after the deadline.
+- **Proposed default — snooze and other reminders:** snooze replaces only the reminder that just fired. Later configured reminders for the same occurrence (for example “at deadline”) still fire, unless one would fire before the snoozed time, in which case it fires as planned and the snooze still follows.
 - Quiet hours silence sound and vibration, including snoozed reminders. Notifications can appear silently. Do not replay a catch-up sound burst when the window ends.
 - Completion/deletion cancels pending reminders and clears obsolete notifications. Editing replaces obsolete schedules. Repeated actions are idempotent.
 - Undo restores the prior task state and appropriate future reminders without replaying sounds already delivered.
+- Deletion is two-step internally: mark the row deleted and cancel its reminders immediately, then erase it once the Undo window ends. If the app process dies during the Undo window, the next launch finishes the erase. This is an implementation detail, not a user-facing Recently deleted feature.
 - Restore future schedules after restart/unlock and reconcile them after permission or clock changes. While powered off or force-stopped, delivery cannot be guaranteed; show missed work after the app resumes without an unsolicited series of catch-up alerts.
 
 ## Android permissions and sound
@@ -101,6 +107,62 @@ Use Android-supported scheduling for user-selected reminders. Precise timing may
 Offer a noticeable built-in sound and native audio selection. Retain a stable, local copy of chosen audio, validate playback, and explain any fallback to a built-in tone. Android notification channels, notification volume, Do Not Disturb, and user settings remain authoritative. Never silently override them. A Test reminder action helps verify actual delivery and sound on the target device.
 
 The app does not need contacts, SMS, location, microphone, or internet permissions for the approved feature set. Access only the selected audio file through Android's picker.
+
+### Android constraints the design must respect
+
+- **Channel sound is fixed once created.** After a notification channel exists, the app cannot change its sound or vibration. Changing the tone means creating a new channel with a new ID (for example `reminders_v3`) and deleting the old one. Android may keep the user's own changes to the old channel; the app must re-read the channel state and show it honestly.
+- **Quiet hours use a separate silent channel.** Sound cannot be muted per notification on a sounding channel. During quiet hours, post reminders to a “Reminders (quiet)” channel with no sound and no vibration.
+- **Custom sound access.** The copied audio file lives in app-private storage. Expose it to the system only through a `FileProvider` content URI with read permission granted to the system UI, or it silently falls back to the default tone. Test on the target phone.
+- **Exact alarms.** On Android 14+ `SCHEDULE_EXACT_ALARM` is denied by default for new installs and the user must grant it. `USE_EXACT_ALARM` is allowed on Google Play only for alarm/calendar apps; for a personally installed APK it is acceptable. `AlarmManager.setAlarmClock()` is the most reliable option and shows an alarm icon in the status bar. The choice is an [open decision](#open-decisions-for-the-owner).
+- **Phone makers that stop background apps.** Xiaomi, Samsung, Oppo, Vivo, Huawei and others may kill scheduled work. Reminder setup must include a battery-optimisation check that explains the exact steps for the owner's phone and links to the system screen.
+- **Restart.** Re-register alarms on `BOOT_COMPLETED`, `LOCKED_BOOT_COMPLETED` (only if reminders must work before first unlock), `TIME_SET`, `TIMEZONE_CHANGED`, and app update (`MY_PACKAGE_REPLACED`).
+
+## Security and privacy requirements
+
+The app is offline, so the main threats are other apps on the same phone, someone holding the unlocked phone, and accidental data loss. Each item below is a build requirement and has a check in the build plan.
+
+| # | Requirement | How it is met |
+| --- | --- | --- |
+| S1 | Truly offline | The final merged manifest contains no `INTERNET` or `ACCESS_NETWORK_STATE` permission. Remove any added by libraries with `tools:node="remove"`. A build check fails if they reappear. |
+| S2 | No data in cloud backup or device transfer | `android:allowBackup="false"` and a `dataExtractionRules` file that excludes everything from both cloud backup and device-to-device transfer (Android 12+), plus `fullBackupContent` for older versions. |
+| S3 | Other apps cannot trigger actions | Every `PendingIntent` uses `FLAG_IMMUTABLE` and an explicit target component. Done/Snooze/restart receivers are `exported="false"`. Only the launcher activity and widget provider are exported. |
+| S4 | Actions are validated | Notification and widget actions carry an occurrence ID and reminder ID; the receiver re-reads the database and ignores stale, completed, or unknown IDs. Repeated taps are harmless. |
+| S5 | Lock-screen privacy (**proposed default**) | Notifications use `VISIBILITY_PRIVATE` with a public version that says “Task reminder”, so titles appear only when the phone is unlocked. Android's own lock-screen settings still apply. |
+| S6 | Safe links in notes | Only `http`, `https`, `mailto`, and `tel` links become tappable. `javascript:`, `intent:`, `file:`, `content:`, and other schemes stay plain text. Links open in the user's browser or app through a normal `ACTION_VIEW` intent; the app itself never loads web content (no `WebView`). |
+| S7 | Safe custom audio | Accept only `audio/*` from the system picker, cap the copy at 10 MB, copy into app-private storage, verify playback before saving, and fall back to the built-in tone with a visible message if it fails. |
+| S8 | No task text in logs | Release builds strip debug logging and never log titles, notes, or links. Crash reports, if any, stay on the device. |
+| S9 | Release build hardening | R8 shrinking on, `debuggable=false`, `usesCleartextTraffic="false"`, signing key and passwords kept outside the repository (already covered by `.gitignore`). |
+| S10 | Optional app lock (**proposed**) | Fingerprint/face/PIN lock via `BiometricPrompt` with device-credential fallback, and an option to hide app content in the recent-apps screen (`FLAG_SECURE`). Off by default. Needs owner approval. |
+| S11 | Data at rest | Rely on Android file-based encryption of app-private storage. An encrypted database (SQLCipher) is not required for this threat model. |
+
+## Data-loss risks
+
+All three of these together mean one bad event can delete every task:
+
+1. No backup or restore (owner decision).
+2. Task data is also excluded from phone-to-phone transfer (S2), so a new phone starts empty.
+3. A personally installed APK can only be updated if it is signed with the same key. Losing the key forces an uninstall, which deletes all data.
+
+Required regardless of any decision: keep a safe offline copy of the signing keystore and its passwords outside the phone and outside this repository.
+
+**Proposed mitigation (needs owner approval):** a manual, fully offline *Export tasks* / *Import tasks* to a JSON file the user picks with Android's file picker. It uses no internet, no account and no background backup. This would reverse the current “no backup and restore” exclusion, so it is not added unless approved.
+
+## Open decisions for the owner
+
+Each must be answered before the build block that needs it (see [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md)).
+
+| # | Decision | Needed by | Suggested answer |
+| --- | --- | --- | --- |
+| D1 | Phone model and Android version | Block 0 | Name the exact phone |
+| D2 | Minimum Android version | Block 0 | Android 8.0 (API 26) or your phone's version, whichever is higher |
+| D3 | How the app is installed | Block 0 | Personally signed APK (no Play Store) |
+| D4 | Exact-alarm strategy | Block 5 | `setAlarmClock()` for reminders; fall back to approximate with a visible label |
+| D5 | Offline export/import | Block 9 | Yes — strongly recommended |
+| D6 | Lock-screen privacy default (S5) | Block 5 | Yes |
+| D7 | Optional app lock (S10) | Block 9 | Optional, off by default |
+| D8 | Date-only reminder time | Block 4 | 9:00 AM |
+| D9 | Monthly / every-N-days repeats and series end date | Block 4 | Add; they are common needs |
+| D10 | Source licence for the repository | Any time | Keep private, or choose a licence if public |
 
 ## Completion, Undo, and reporting
 
@@ -141,8 +203,12 @@ No app account, telemetry upload, or sync backend is required. Exclude task data
 - Light/dark/system themes, large text, screen-reader labels, long titles, and small devices remain usable.
 - Widget resizing, empty state, upcoming tasks, duplicate taps, and updates are tested on actual launchers.
 - Database migration preserves data. A genuinely offline session performs no app network calls.
+- Security requirements S1–S9 each pass their check in the build plan (merged-manifest permission check, backup rules, non-exported receivers, immutable pending intents, link-scheme filter, audio validation, no task text in release logs).
+- Changing the reminder tone and entering/leaving quiet hours work on the target phone, including after a channel was edited by the user in system settings.
+- Reminders survive the owner's phone maker's battery management after following the in-app battery-optimisation steps.
+- Deleting a task and killing the app during the Undo window leaves no half-deleted data.
 
-The phone model/Android version, minimum supported OS version, final distribution/signing method, and visual approval remain pre-build decisions. The specification cannot replace real-device notification testing.
+The phone model/Android version, minimum supported OS version, final distribution/signing method, and visual approval remain pre-build decisions (see [Open decisions](#open-decisions-for-the-owner)). The specification cannot replace real-device notification testing.
 
 ## References
 

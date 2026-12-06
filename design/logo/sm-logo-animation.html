@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sms List — SM logo animation</title><link rel="icon" type="image/svg+xml" href="sm-app-icon-small.svg">
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#111;background:#f5f5f5}
+body{margin:0;padding:40px 24px;display:grid;gap:28px;justify-items:center}
+h1{font-size:22px;margin:0;font-weight:650;letter-spacing:-.02em} h2{font-size:15px;margin:8px 0 0;font-weight:600;color:#555}
+p{margin:0;color:#555;max-width:640px;text-align:center;line-height:1.5}
+.stage{display:flex;gap:24px;flex-wrap:wrap;justify-content:center}
+.screen{width:240px;height:420px;border-radius:36px;display:grid;place-items:center;background:#fff;color:#111;box-shadow:inset 0 0 0 1px #e2e2e2}
+.screen.dark{background:#111;color:#f2f2f2;box-shadow:none}
+.screen .sm-lockup{width:58%;overflow:visible}
+.tile{width:150px;height:150px;border-radius:34px;display:grid;place-items:center;background:#111;color:#fff}
+.tile.light{background:#fff;color:#111;box-shadow:inset 0 0 0 1px #e2e2e2}
+.tile .sm-mark{width:124px;height:124px;overflow:visible}
+button{font:inherit;font-weight:600;padding:12px 22px;border-radius:999px;border:0;background:#111;color:#fff;cursor:pointer;min-height:48px}
+table{border-collapse:collapse;font-size:14px} td,th{padding:6px 14px;border-bottom:1px solid #e2e2e2;text-align:left}
+/* --- animation (same timing as design.css) --- */
+.sm-play .sm-mark path,.sm-play .sm-w{stroke-dasharray:1 2}
+.sm-play .sm-s{animation:sm-draw .52s cubic-bezier(.65,0,.35,1) both}
+.sm-play .sm-m{animation:sm-draw .34s cubic-bezier(.45,0,.55,1) .38s both}
+.sm-play .sm-tick{animation:sm-draw .18s cubic-bezier(.2,.8,.2,1) .72s both}
+.sm-play .sm-stem{animation:sm-draw .26s cubic-bezier(.2,.8,.2,1) .86s both}
+.sm-play .sm-w{animation:sm-draw .34s cubic-bezier(.45,0,.2,1) calc(1.05s + var(--i) * 75ms) both}
+.tile.sm-play .sm-mark,.screen.sm-play .sm-lockup{animation:sm-pop .38s cubic-bezier(.3,1.5,.5,1) .9s both;transform-origin:50% 45%}
+@keyframes sm-draw{0%{stroke-dashoffset:1;opacity:0}1%{opacity:1}100%{stroke-dashoffset:0;opacity:1}}
+@keyframes sm-pop{0%,100%{transform:scale(1)}45%{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){.sm-play *{animation:sm-fade .2s ease both!important;stroke-dasharray:none!important}@keyframes sm-fade{from{opacity:0}to{opacity:1}}}
+</style></head><body>
+<h1>SM “Tick M” — logo animation</h1>
+<p>The S draws in, the M follows, its check mark flicks up past the cap height, the last stem drops and the mark pops once. Then “List” writes itself in underneath, letter by letter, so it reads SM / List. About 1.7 s, plays once. With reduced motion it simply fades in.</p>
+<h2>Opening screen</h2>
+<div class="stage"><div class="screen anim"><svg class="sm-lockup" viewBox="0 20 256 300.68" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="sm-mark" stroke-width="22"><path class="sm-s" pathLength="1" d="M 89.14 91.55 A 28.25 28.25 0 1 0 66 136.00 A 28.25 28.25 0 1 1 42.86 180.45"/><path class="sm-m" pathLength="1" d="M 134.5 192 L 134.5 80 L 166.5 164"/><path class="sm-tick" pathLength="1" d="M 166.5 164 L 218.5 56"/><path class="sm-stem" pathLength="1" d="M 218.5 56 L 218.5 192"/></g><g transform="translate(79.6 292.0) scale(0.55)" stroke-width="17"><path class="sm-w" style="--i:0" pathLength="1" d="M 0 -100 L 0 0 L 44 0"/><path class="sm-w" style="--i:1" pathLength="1" d="M 68 -72 L 68 0 M 68 -96 L 68 -95.99"/><path class="sm-w" style="--i:2" pathLength="1" d="M 122.74 -64.32 A 18.0 18.0 0 1 0 108.0 -36.0 A 18.0 18.0 0 1 1 93.26 -7.68"/><path class="sm-w" style="--i:3" pathLength="1" d="M 150.0 -86 L 150.0 -14 A 14 14 0 0 0 164.0 0 L 172.0 0 M 136.0 -72 L 176.0 -72"/></g></svg></div><div class="screen dark anim"><svg class="sm-lockup" viewBox="0 20 256 300.68" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="sm-mark" stroke-width="22"><path class="sm-s" pathLength="1" d="M 89.14 91.55 A 28.25 28.25 0 1 0 66 136.00 A 28.25 28.25 0 1 1 42.86 180.45"/><path class="sm-m" pathLength="1" d="M 134.5 192 L 134.5 80 L 166.5 164"/><path class="sm-tick" pathLength="1" d="M 166.5 164 L 218.5 56"/><path class="sm-stem" pathLength="1" d="M 218.5 56 L 218.5 192"/></g><g transform="translate(79.6 292.0) scale(0.55)" stroke-width="17"><path class="sm-w" style="--i:0" pathLength="1" d="M 0 -100 L 0 0 L 44 0"/><path class="sm-w" style="--i:1" pathLength="1" d="M 68 -72 L 68 0 M 68 -96 L 68 -95.99"/><path class="sm-w" style="--i:2" pathLength="1" d="M 122.74 -64.32 A 18.0 18.0 0 1 0 108.0 -36.0 A 18.0 18.0 0 1 1 93.26 -7.68"/><path class="sm-w" style="--i:3" pathLength="1" d="M 150.0 -86 L 150.0 -14 A 14 14 0 0 0 164.0 0 L 172.0 0 M 136.0 -72 L 176.0 -72"/></g></svg></div></div>
+<h2>App icon</h2>
+<div class="stage"><div class="tile anim"><svg class="sm-mark" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="sm-s" pathLength="1" d="M 89.14 91.55 A 28.25 28.25 0 1 0 66 136.00 A 28.25 28.25 0 1 1 42.86 180.45"/><path class="sm-m" pathLength="1" d="M 134.5 192 L 134.5 80 L 166.5 164"/><path class="sm-tick" pathLength="1" d="M 166.5 164 L 218.5 56"/><path class="sm-stem" pathLength="1" d="M 218.5 56 L 218.5 192"/></svg></div><div class="tile light anim"><svg class="sm-mark" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="sm-s" pathLength="1" d="M 89.14 91.55 A 28.25 28.25 0 1 0 66 136.00 A 28.25 28.25 0 1 1 42.86 180.45"/><path class="sm-m" pathLength="1" d="M 134.5 192 L 134.5 80 L 166.5 164"/><path class="sm-tick" pathLength="1" d="M 166.5 164 L 218.5 56"/><path class="sm-stem" pathLength="1" d="M 218.5 56 L 218.5 192"/></svg></div></div>
+<button id="replay" type="button">Replay</button>
+<table><tr><th>Part</th><th>Start</th><th>Length</th><th>Easing</th></tr>
+<tr><td>S</td><td>0 ms</td><td>520 ms</td><td>ease-in-out</td></tr>
+<tr><td>M stem + diagonal</td><td>380 ms</td><td>340 ms</td><td>ease-in-out</td></tr>
+<tr><td>Tick flick</td><td>720 ms</td><td>180 ms</td><td>fast ease-out</td></tr>
+<tr><td>Right stem</td><td>860 ms</td><td>260 ms</td><td>ease-out</td></tr>
+<tr><td>Pop (scale 1 → 1.07 → 1)</td><td>900 ms</td><td>380 ms</td><td>spring-like</td></tr>
+<tr><td>“List”, 4 strokes</td><td>1050 ms</td><td>340 ms each, 75 ms apart (ends ≈ 1.62 s)</td><td>ease-out</td></tr></table>
+<script>
+const els=[...document.querySelectorAll('.anim')];
+function play(){els.forEach(t=>{t.classList.remove('sm-play');void t.offsetWidth;t.classList.add('sm-play')})}
+document.getElementById('replay').addEventListener('click',play);play();
+// ?t=600 freezes every animation at 600 ms (used to review frames)
+const t=new URLSearchParams(location.search).get('t');
+if(t!==null&&/^[0-9]+$/.test(t))document.getAnimations().forEach(a=>{a.pause();a.currentTime=Number(t)});
+</script></body></html>

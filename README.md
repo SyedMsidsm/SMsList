@@ -6,8 +6,13 @@ An entirely offline Android to-do app concept: know what to do next and receive 
 
 ## Start here
 
+> **Building the app with an AI agent (Antigravity etc.)?** Start with [AGENTS.md](AGENTS.md). Recent work is in [CHANGELOG.md](CHANGELOG.md).
+> The design is now **black and white** with the SM “Tick M” logo. PNG screenshots below still show the earlier blue design; the HTML prototype is current.
+
 - [Product specification](SPEC.md)
+- [Build plan in checkable blocks](docs/BUILD-PLAN.md)
 - [UI/UX design notes](docs/DESIGN.md)
+- [Logo guide](docs/LOGO.md) / [Logo animation](design/logo/sm-logo-animation.html)
 - [Verification and limitations](docs/VERIFICATION.md)
 - [Interactive design source](design/index.html)
 - [Light screen atlas](design/screen-atlas-light.png) / [Dark screen atlas](design/screen-atlas-dark.png)
