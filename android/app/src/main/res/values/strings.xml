@@ -2,9 +2,49 @@
 <resources>
     <string name="app_name">Sms List</string>
     <string name="cd_sm_logo">Sms List logo</string>
+    <string name="cd_add_task">Add task</string>
     <string name="opening_skip_action">Skip opening animation</string>
-    <string name="block1_subtitle">Block 1 · Local storage check</string>
-    <string name="block1_title_hint">Task title</string>
-    <string name="block1_add_button">Add</string>
-    <string name="block1_empty_state">No tasks yet. Add one above to test offline persistence.</string>
+
+    <string name="all_tasks_title">Tasks</string>
+    <string name="all_tasks_empty">No tasks yet. Tap + to add your first task.</string>
+    <string name="quick_capture_title">New task</string>
+    <string name="quick_capture_more_details">More details</string>
+
+    <string name="editor_title_new">New task</string>
+    <string name="editor_title_edit">Edit task</string>
+    <string name="task_title_hint">What needs doing?</string>
+    <string name="notes_hint">Add notes or links…</string>
+    <string name="estimate_minutes_hint">Minutes (optional)</string>
+
+    <string name="label_title">Title</string>
+    <string name="label_notes">Notes</string>
+    <string name="label_importance">Importance</string>
+    <string name="label_category">Category</string>
+    <string name="label_estimate">Estimate</string>
+    <string name="label_start">Start</string>
+    <string name="label_deadline">Deadline</string>
+
+    <string name="category_uncategorized">Uncategorized</string>
+    <string name="value_not_set">Not set</string>
+    <string name="value_unknown">Unknown</string>
+    <string name="value_no_notes">No notes</string>
+    <string name="task_not_found">Task not found.</string>
+    <string name="link_no_app_found">No app found to open this link.</string>
+
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_back">Back</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_delete_task">Delete task</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_pick_date_time">Pick date &amp; time</string>
+    <string name="action_pick_date">Pick date</string>
+    <string name="action_pick_time">Pick time</string>
+    <string name="action_new_category">+ New</string>
+
+    <string name="new_category_dialog_title">New category</string>
+    <string name="new_category_hint">Category name</string>
+    <string name="delete_dialog_title">Delete task?</string>
+    <string name="delete_dialog_message">This permanently removes the task from your phone.</string>
 </resources>
