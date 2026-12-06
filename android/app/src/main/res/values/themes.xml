@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SmsList" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Android 12+ system splash: static white SM mark on #111111 Ink background. -->
+    <style name="Theme.SmsList.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.SmsList</item>
+    </style>
+</resources>
