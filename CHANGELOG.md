@@ -11,7 +11,7 @@ All work is grouped in the blocks it was done in. Each block was checked by the 
 - Added **Tasks** search (title and notes), importance filters, category filters (including Uncategorized), and the **Categories** management screen (deleting a category keeps its tasks as Uncategorized).
 - Added monochrome bottom navigation (**Today** | **Tasks**) with the `+` Quick Capture FAB available on both tabs.
 - Added 10 new unit tests (`NextTaskOrdererTest`, `TaskFilterTest`) bringing the total to 24 passing unit tests.
-- Bumped `versionCode = 4` (`0.4.0-block3`), passed S1/S2/S9 manifest checks and R8 release build, and upgraded the installed APK in place on the Galaxy S24 Ultra.
+- Bumped `versionCode = 4` (`0.4.0-block3`), passed S1/S2/S9 manifest checks and R8 release build, and produced the signed release APK ready for in-place upgrade on the Galaxy S24 Ultra.
 
 ### Android Block 2 — Capture, list, details, editor
 
