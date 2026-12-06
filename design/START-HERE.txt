@@ -1,0 +1,34 @@
+SMS LIST — UI / UX DESIGN PACKAGE
+
+Open index.html in Chrome or Edge. No installation, network, or account is needed.
+Keep design.css, design.js, motion.html, and the assets folder beside index.html.
+
+OVERVIEW: design direction with light/dark screens and widgets.
+PROTOTYPE: 24 screens and states; try Quick Capture, task editing, snooze,
+completion, Undo, search, categories, themes, and reminder permission simulations.
+SCREEN ATLAS: all screens together, with light and dark options.
+WIDGETS: compact 2x2, wide 4x2, expanded 4x4, and empty states.
+MOTION: a deterministic 24-card bento study based on the requested skill.
+DESIGN NOTES: visual tokens, journeys, interaction behavior, motion, accessibility,
+widget behavior, and implementation boundaries.
+
+All task data in this prototype is fictional sample data. Changes reset on reload.
+The demonstration clock is fixed to 6 December 2026 at 5 PM.
+Sound plays only if you press Test sound. Real Android notifications, persistent
+storage, and installable launcher widgets have not been implemented.
+The Android app build remains on hold until explicitly requested.
+
+FILES
+overview.png — overall design direction
+screen-atlas-light.png / screen-atlas-dark.png — complete screen boards
+widgets.png — widget design board
+screens/ — 24 individual screens in each theme
+sms-list-motion-60fps.mp4 — 24-second silent preview, 1440x1080
+sms-list-motion-120fps.mp4 — 24-second silent master, 1440x1080
+verification.json — prototype interaction/layout verification
+motion-verification.json — frame-difference continuity review
+assets/Inter-LICENSE.txt — bundled font license
+
+Final notification appearance is controlled by Android. Widget grid sizes vary
+with the launcher and must be adapted during implementation. App motion is brief
+and event-driven; the showcase loops are demonstrations, not continuous app motion.

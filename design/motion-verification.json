@@ -1,0 +1,125 @@
+[
+  {
+    "card": "next",
+    "large_spikes": [],
+    "maximum_frame_difference": 1.322
+  },
+  {
+    "card": "week",
+    "large_spikes": [],
+    "maximum_frame_difference": 4.35
+  },
+  {
+    "card": "reminder",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.761
+  },
+  {
+    "card": "priorities",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.555
+  },
+  {
+    "card": "quick",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.057
+  },
+  {
+    "card": "theme",
+    "large_spikes": [],
+    "maximum_frame_difference": 4.682
+  },
+  {
+    "card": "duration",
+    "large_spikes": [],
+    "maximum_frame_difference": 4.261
+  },
+  {
+    "card": "quiet",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.323
+  },
+  {
+    "card": "category",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.737
+  },
+  {
+    "card": "undo",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.751
+  },
+  {
+    "card": "today",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.195
+  },
+  {
+    "card": "brand",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.059
+  },
+  {
+    "card": "calendar",
+    "large_spikes": [],
+    "maximum_frame_difference": 2.262
+  },
+  {
+    "card": "wide",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.007
+  },
+  {
+    "card": "snooze",
+    "large_spikes": [
+      1535,
+      1979
+    ],
+    "maximum_frame_difference": 4.626
+  },
+  {
+    "card": "repeat",
+    "large_spikes": [],
+    "maximum_frame_difference": 3.169
+  },
+  {
+    "card": "sound",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.409
+  },
+  {
+    "card": "pin",
+    "large_spikes": [],
+    "maximum_frame_difference": 1.748
+  },
+  {
+    "card": "offline",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.017
+  },
+  {
+    "card": "progress",
+    "large_spikes": [],
+    "maximum_frame_difference": 3.515
+  },
+  {
+    "card": "history",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.176
+  },
+  {
+    "card": "notes",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.015
+  },
+  {
+    "card": "search",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.035
+  },
+  {
+    "card": "overdue",
+    "large_spikes": [],
+    "maximum_frame_difference": 0.239
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "checks": [
+    "Title-only Quick Capture saves an undated task",
+    "Pin, completion, and Undo update sample state",
+    "Search results and empty search state",
+    "Preset snooze changes reminder without moving deadline",
+    "Custom future-date snooze",
+    "Editor validates time order and saves repeating schedule",
+    "Delete and Undo restore task",
+    "Allowed and blocked notification simulations",
+    "Light and dark theme switching",
+    "Widget size selection",
+    "Responsive prototype at 360, 720, and 1024 px",
+    "24 deterministic motion cards at four timeline positions"
+  ],
+  "runtime_errors": [],
+  "horizontal_overflows": [],
+  "screens_exported": 48,
+  "note": "Design prototype checks only. Android delivery, persistence, and launcher behavior are not implemented or tested."
+}
