@@ -10,3 +10,5 @@ Thumbs.db
 local.properties
 *.keystore
 *.jks
+# local agent/preview config
+.claude/

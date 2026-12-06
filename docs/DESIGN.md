@@ -6,18 +6,22 @@ The requested `bento-ui-motion-grid` skill supplied the visual and motion vocabu
 
 | Token | Value |
 | --- | --- |
-| Canvas | `#F7F7F5` |
+| Canvas | `#F7F7F7` |
 | Surface | `#FFFFFF` |
-| Hero | `#1C243A` |
-| Primary accent | `#2F5BFF` |
-| Accent tint | `#EAF0FF` |
+| Hero | `#252525` |
+| Primary accent | `#111111` (dark mode `#F2F2F2`) |
+| Accent tint | `#F0F0F0` |
 | Typeface | Inter variable; system fallback; tabular digits |
 | Spacing | 4, 8, 12, 16, 20, 24, 32 dp |
 | Radius targets | 12 dp controls, 20 dp cards, 28 dp sheets |
 | Type targets | 32–34 sp screen titles; 24–28 sp hero; 16 sp body; 14 sp labels; 12 sp secondary |
 | Touch areas | At least 48 × 48 dp in the Android implementation |
 
-Dark mode uses deep neutral surfaces and lighter blue accents. Error/overdue colors convey status rather than decoration. Production typography must use scalable units and be tested with large text; the HTML reference is not a substitute for that testing.
+The whole interface is black and white (Block 4): every colour was converted to a neutral grey of the same luminance, so contrast ratios are unchanged, and the accent became near-black (near-white in dark mode). Overdue and error states are grey too, so they must always carry a text label or icon, never colour alone. Production typography must use scalable units and be tested with large text; the HTML reference is not a substitute for that testing.
+
+## Logo
+
+The SM “Tick M” lettermark replaces the earlier checklist icon everywhere in the prototype: sidebar, Today header, first launch, notification, and widgets. When the prototype opens, and when the first-launch screen opens, an opening screen draws the mark, writes “List” underneath (reading SM / List), and fades into the app (≈ 2.6 s, once). See [LOGO.md](LOGO.md).
 
 ## Screen inventory
 
