@@ -5,8 +5,26 @@
     <string name="cd_add_task">Add task</string>
     <string name="opening_skip_action">Skip opening animation</string>
 
+    <string name="nav_today">Today</string>
+    <string name="nav_tasks">Tasks</string>
+
+    <string name="today_do_this_next">DO THIS NEXT</string>
+    <string name="today_rest_ready">Ready next</string>
+    <string name="today_upcoming">Upcoming (starts later)</string>
+    <string name="today_empty">All clear. Tap + to add a task.</string>
+
     <string name="all_tasks_title">Tasks</string>
     <string name="all_tasks_empty">No tasks yet. Tap + to add your first task.</string>
+    <string name="all_tasks_no_matches">No tasks match your search or filters.</string>
+    <string name="search_tasks_hint">Search title or notes…</string>
+    <string name="filter_all_importance">All priorities</string>
+    <string name="filter_all_categories">All categories</string>
+    <string name="action_reset_filters">Reset filters</string>
+
+    <string name="categories_title">Categories</string>
+    <string name="categories_empty">No categories yet. Add one above to organise tasks.</string>
+    <string name="delete_category_message">Tasks in this category will be kept and moved to Uncategorized.</string>
+
     <string name="quick_capture_title">New task</string>
     <string name="quick_capture_more_details">More details</string>
 
@@ -30,7 +48,9 @@
     <string name="value_no_notes">No notes</string>
     <string name="task_not_found">Task not found.</string>
     <string name="link_no_app_found">No app found to open this link.</string>
+    <string name="pin_future_start_note">Pinned — this task has a future start time and will move to the top once that time arrives.</string>
 
+    <string name="action_add">Add</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_back">Back</string>
@@ -38,6 +58,9 @@
     <string name="action_delete">Delete</string>
     <string name="action_delete_task">Delete task</string>
     <string name="action_clear">Clear</string>
+    <string name="action_view_task">View task</string>
+    <string name="action_pin_do_first">Pin (Do first)</string>
+    <string name="action_unpin">Unpin</string>
     <string name="action_pick_date_time">Pick date &amp; time</string>
     <string name="action_pick_date">Pick date</string>
     <string name="action_pick_time">Pick time</string>
