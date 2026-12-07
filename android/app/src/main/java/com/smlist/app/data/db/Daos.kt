@@ -34,6 +34,11 @@ interface TaskDao {
         setPinned(id = taskId, pinned = true, updatedAtEpochMs = nowEpochMs)
     }
 
+    @Query(
+        "UPDATE tasks SET completedAtEpochMs = :completedAtEpochMs, isPinned = 0, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :id",
+    )
+    suspend fun markCompleted(id: String, completedAtEpochMs: Long?, updatedAtEpochMs: Long)
+
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun hardDelete(id: String)
 }
@@ -52,11 +57,17 @@ interface CategoryDao {
 
 @Dao
 interface RecurringSeriesDao {
+    @Query("SELECT * FROM recurring_series")
+    fun observeAll(): Flow<List<RecurringSeriesEntity>>
+
     @Query("SELECT * FROM recurring_series WHERE id = :id")
     suspend fun getById(id: String): RecurringSeriesEntity?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(series: RecurringSeriesEntity)
+
+    @Update
+    suspend fun update(series: RecurringSeriesEntity)
 
     @Query("DELETE FROM recurring_series WHERE id = :id")
     suspend fun deleteById(id: String)
@@ -64,8 +75,14 @@ interface RecurringSeriesDao {
 
 @Dao
 interface OccurrenceDao {
+    @Query("SELECT * FROM task_occurrences WHERE deletedAtEpochMs IS NULL ORDER BY occurrenceDateIso ASC")
+    fun observeAllActive(): Flow<List<TaskOccurrenceEntity>>
+
     @Query("SELECT * FROM task_occurrences WHERE taskId = :taskId AND deletedAtEpochMs IS NULL ORDER BY occurrenceDateIso ASC")
     fun observeForTask(taskId: String): Flow<List<TaskOccurrenceEntity>>
+
+    @Query("SELECT * FROM task_occurrences WHERE seriesId = :seriesId ORDER BY occurrenceDateIso ASC")
+    suspend fun getAllForSeries(seriesId: String): List<TaskOccurrenceEntity>
 
     @Query("SELECT * FROM task_occurrences WHERE id = :id")
     suspend fun getById(id: String): TaskOccurrenceEntity?
@@ -73,8 +90,24 @@ interface OccurrenceDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(occurrence: TaskOccurrenceEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnore(occurrences: List<TaskOccurrenceEntity>)
+
     @Update
     suspend fun update(occurrence: TaskOccurrenceEntity)
+
+    @Query(
+        "UPDATE task_occurrences SET completedAtEpochMs = :completedAtEpochMs, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :id",
+    )
+    suspend fun markCompleted(id: String, completedAtEpochMs: Long?, updatedAtEpochMs: Long)
+
+    @Query("DELETE FROM task_occurrences WHERE id = :id")
+    suspend fun hardDelete(id: String)
+
+    @Query(
+        "DELETE FROM task_occurrences WHERE seriesId = :seriesId AND completedAtEpochMs IS NULL AND occurrenceDateIso > :afterDateIso",
+    )
+    suspend fun deleteFutureUnfinishedForSeries(seriesId: String, afterDateIso: String)
 }
 
 @Dao

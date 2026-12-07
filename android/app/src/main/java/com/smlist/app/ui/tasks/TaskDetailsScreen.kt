@@ -60,6 +60,7 @@ import java.time.LocalDateTime
 fun TaskDetailsScreen(
     task: TaskEntity?,
     categoryName: String?,
+    repeatLabel: String? = null,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onTogglePin: (Boolean) -> Unit,
@@ -150,6 +151,9 @@ fun TaskDetailsScreen(
                     ) {
                         if (task.isPinned) {
                             MetaTag(text = "Pinned")
+                        }
+                        if (repeatLabel != null) {
+                            MetaTag(text = repeatLabel)
                         }
                         MetaTag(text = "Importance: ${task.importance.displayLabel()}")
                         MetaTag(text = categoryName ?: stringResource(R.string.category_uncategorized))

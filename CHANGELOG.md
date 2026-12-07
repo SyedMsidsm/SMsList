@@ -2,6 +2,17 @@
 
 All work is grouped in the blocks it was done in. Each block was checked by the owner before the next one started.
 
+## 8 December 2026
+
+### Android Block 4 — Repeating tasks, overdue, rescheduling, calendar
+
+- Decisions applied (suggested defaults): **D8** date-only reminder time `9:00 AM` local time; **D9** added monthly, every-N-days, and optional series end date in addition to daily, selected weekdays, and weekly.
+- Added pure-Kotlin engines: `RecurrenceEngine` (idempotent occurrence materialization keeping start–deadline offsets), `LocalWallClockResolver` (DST spring-forward next valid instant, DST fall-back single deterministic instant, timezone-independent local wall-clock), `RescheduleCalculator` (preserves start–deadline gap and previews both new times), `ConflictDetector` (estimate-fit and overlapping-work warnings without auto-moving tasks), and `TodayProjection`.
+- Added repeat controls, live estimate-fit warnings, and date-only 9:00 AM note to **Task Editor**.
+- Enhanced **Today** with an **Overdue** section grouped by recurring series (missed days stay unfinished and separate from today's occurrence), **Done** actions targeting exact occurrence IDs, **Reschedule** dialog previewing both resulting times before confirmation, and automatic `ON_RESUME` date/occurrence refresh.
+- Added the **Calendar & Day Agenda** tab (**Today** | **Tasks** | **Calendar**) with a monochrome month grid, scheduled-day markers, conflict warnings, and day agenda actions.
+- Added 9 new unit tests (`RecurrenceEngineTest`, `LocalWallClockResolverTest`, `RescheduleAndConflictTest`) — 33/33 unit tests passing, plus S1/S2/S9 manifest checks and signed R8 release APK (`0.5.0-block4`, `versionCode 5`).
+
 ## 6 December 2026
 
 ### Android Block 3 — Categories, search, Today and “Do this next”
