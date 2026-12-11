@@ -101,6 +101,11 @@ interface OccurrenceDao {
     )
     suspend fun markCompleted(id: String, completedAtEpochMs: Long?, updatedAtEpochMs: Long)
 
+    @Query(
+        "UPDATE task_occurrences SET deletedAtEpochMs = :deletedAtEpochMs, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :id",
+    )
+    suspend fun markDeleted(id: String, deletedAtEpochMs: Long?, updatedAtEpochMs: Long)
+
     @Query("DELETE FROM task_occurrences WHERE id = :id")
     suspend fun hardDelete(id: String)
 

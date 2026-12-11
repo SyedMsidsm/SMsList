@@ -2,6 +2,15 @@
 
 All work is grouped in the blocks it was done in. Each block was checked by the owner before the next one started.
 
+## 11 December 2026
+
+### Blocks 0–4 polish — Inter font, per-occurrence delete scope, and Compose UI tests
+
+- Converted and bundled the repo's SIL OFL **Inter** variable font (`design/assets/InterVariable.woff2` → `android/app/src/main/res/font/inter_variable.ttf`) and wired it into `SmsListTheme` (`SmsListTypography`) with tabular digits (`tnum`).
+- Added explicit **per-occurrence vs whole-series delete scope** on recurring tasks (`SPEC.md` repeating rules): Task Details offers *"Delete this occurrence only"* vs *"Stop future repeats & delete series"*, and each missed occurrence in Today's Overdue section has its own *"Delete"* action. Deleted occurrences are soft-marked so re-materialization never recreates them.
+- Added Compose UI tests (`SmsListUiTest`, Espresso `3.7.0` for Android 17) covering editor validation, recurring delete scope choices, and Today ordering + overdue grouping; verified all 6/6 instrumented tests (3 Room migration/relation + 3 Compose UI) on the local Android 17 emulator alongside 34/34 unit tests.
+- Bumped `versionCode = 6` (`0.5.1-block4`) and rebuilt the signed R8 release APK.
+
 ## 8 December 2026
 
 ### Android Block 4 — Repeating tasks, overdue, rescheduling, calendar

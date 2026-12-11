@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -26,8 +27,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -68,9 +73,11 @@ fun TodayScreen(
     onPinTask: (String) -> Unit,
     onUnpinTask: (String) -> Unit,
     onCompleteItem: (taskId: String, occurrenceId: String?) -> Unit,
+    onDeleteOccurrence: (occurrenceId: String) -> Unit = {},
     onRescheduleRequest: (RescheduleTarget) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var pendingDeleteOccurrence by remember { mutableStateOf<Pair<String, String>?>(null) }
     val fullView = remember(tasks, seriesById, occurrences, now) {
         TodayProjection.build(tasks, seriesById, occurrences, now)
     }
@@ -157,6 +164,9 @@ fun TodayScreen(
                     group = group,
                     onTaskClick = { onTaskClick(group.task.id) },
                     onCompleteOccurrence = { occId -> onCompleteItem(group.task.id, occId) },
+                    onDeleteOccurrenceRequest = { occId, dateLabel ->
+                        pendingDeleteOccurrence = occId to "${group.task.title} ($dateLabel)"
+                    },
                     onRescheduleOccurrence = { occ ->
                         onRescheduleRequest(
                             RescheduleTarget(
@@ -235,6 +245,37 @@ fun TodayScreen(
             }
         }
     }
+
+    pendingDeleteOccurrence?.let { (occId, label) ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteOccurrence = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Delete $label?") },
+            text = { Text(stringResource(R.string.delete_missed_occurrence_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteOccurrence = null
+                        onDeleteOccurrence(occId)
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_delete_occurrence_only),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteOccurrence = null }) {
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -243,6 +284,7 @@ private fun OverdueSeriesCard(
     group: OverdueSeriesGroup,
     onTaskClick: () -> Unit,
     onCompleteOccurrence: (String) -> Unit,
+    onDeleteOccurrenceRequest: (occurrenceId: String, dateLabel: String) -> Unit,
     onRescheduleOccurrence: (TaskOccurrenceEntity) -> Unit,
 ) {
     val dateFmt = remember { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()) }
@@ -319,6 +361,18 @@ private fun OverdueSeriesCard(
                         ) {
                             Text(
                                 text = stringResource(R.string.action_reschedule),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 13.sp,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { onDeleteOccurrenceRequest(occ.id, dateLabel) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_delete),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 13.sp,
                             )

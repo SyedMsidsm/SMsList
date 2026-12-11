@@ -166,4 +166,51 @@ class RecurrenceEngineTest {
         assertEquals(3, first.size)
         assertTrue(second.isEmpty())
     }
+
+    @Test
+    fun deletedOccurrenceDateIsNotRecreatedOnRematerialization() {
+        val day = LocalDate.of(2026, 12, 6)
+        val series = RecurringSeriesEntity(
+            id = "ser-del",
+            ruleType = RepeatRuleType.DAILY,
+            createdAtEpochMs = 1,
+            updatedAtEpochMs = 1,
+        )
+        val task = TaskEntity(
+            id = "t-del",
+            title = "Journal",
+            deadlineLocalDate = day.toString(),
+            seriesId = series.id,
+            createdAtEpochMs = 1,
+            updatedAtEpochMs = 1,
+        )
+        val occs = RecurrenceEngine.materializeMissingOccurrences(
+            task = task,
+            series = series,
+            existingDateIsos = emptySet(),
+            today = day,
+            nowEpochMs = 1,
+            lookaheadDays = 2,
+        )
+        // Soft-delete Dec 6 occurrence only; its date stays in getAllForSeries() so it is never re-generated.
+        val withDeleted = occs.map {
+            if (it.occurrenceDateIso == "2026-12-06") it.copy(deletedAtEpochMs = 500L) else it
+        }
+        val rematerialized = RecurrenceEngine.materializeMissingOccurrences(
+            task = task,
+            series = series,
+            existingDateIsos = withDeleted.map { it.occurrenceDateIso }.toSet(),
+            today = day,
+            nowEpochMs = 600L,
+            lookaheadDays = 2,
+        )
+        assertTrue(rematerialized.isEmpty())
+        val view = TodayProjection.build(
+            tasks = listOf(task),
+            seriesById = mapOf(series.id to series),
+            occurrences = withDeleted,
+            now = LocalDateTime.of(2026, 12, 6, 10, 0),
+        )
+        assertEquals(null, view.plan.recommended)
+    }
 }

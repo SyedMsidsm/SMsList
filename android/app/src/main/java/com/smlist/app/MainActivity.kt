@@ -269,6 +269,12 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     },
                                                     onCompleteItem = { tId, occId -> completeItem(tId, occId) },
+                                                    onDeleteOccurrence = { occId ->
+                                                        scope.launch {
+                                                            val nowMs = System.currentTimeMillis()
+                                                            db.occurrenceDao().markDeleted(occId, nowMs, nowMs)
+                                                        }
+                                                    },
                                                     onRescheduleRequest = { target -> rescheduleTarget = target },
                                                 )
                                             }
@@ -310,10 +316,27 @@ class MainActivity : ComponentActivity() {
                                 val task = tasks.find { it.id == selectedTaskId }
                                 val repeatLabel = task?.seriesId?.let { seriesById[it] }
                                     ?.let { RecurrenceEngine.describeSeries(it) }
+                                val todayIso = now.toLocalDate().toString()
+                                val activeOccId = if (task?.seriesId != null) {
+                                    occurrences
+                                        .filter {
+                                            it.taskId == task.id &&
+                                                it.deletedAtEpochMs == null &&
+                                                it.completedAtEpochMs == null
+                                        }
+                                        .sortedBy { it.occurrenceDateIso }
+                                        .let { list ->
+                                            list.firstOrNull { it.occurrenceDateIso == todayIso } ?: list.firstOrNull()
+                                        }
+                                        ?.id
+                                } else {
+                                    null
+                                }
                                 TaskDetailsScreen(
                                     task = task,
                                     categoryName = task?.categoryId?.let { categoriesById[it]?.name },
                                     repeatLabel = repeatLabel,
+                                    activeOccurrenceId = activeOccId,
                                     onBack = {
                                         selectedTaskId = null
                                         overlayName = OverlayScreen.NONE.name
@@ -332,6 +355,14 @@ class MainActivity : ComponentActivity() {
                                             } else {
                                                 db.taskDao().setPinned(id, false, nowMs)
                                             }
+                                        }
+                                    },
+                                    onDeleteOccurrence = { occId ->
+                                        selectedTaskId = null
+                                        overlayName = OverlayScreen.NONE.name
+                                        scope.launch {
+                                            val nowMs = System.currentTimeMillis()
+                                            db.occurrenceDao().markDeleted(occId, nowMs, nowMs)
                                         }
                                     },
                                     onDelete = {

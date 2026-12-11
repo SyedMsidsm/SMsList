@@ -83,5 +83,10 @@
     <string name="new_category_dialog_title">New category</string>
     <string name="new_category_hint">Category name</string>
     <string name="delete_dialog_title">Delete task?</string>
-    <string name="delete_dialog_message">This permanently removes the task (and any repeating series) from your phone.</string>
+    <string name="delete_dialog_message">This permanently removes the task from your phone.</string>
+    <string name="delete_recurring_title">Delete repeating task?</string>
+    <string name="delete_recurring_message">Choose whether to delete only this occurrence or stop future repeats and delete the whole series.</string>
+    <string name="action_delete_occurrence_only">Delete this occurrence only</string>
+    <string name="action_delete_whole_series">Stop future repeats &amp; delete series</string>
+    <string name="delete_missed_occurrence_message">This deletes only this missed occurrence. Future days in the repeating series stay intact.</string>
 </resources>
