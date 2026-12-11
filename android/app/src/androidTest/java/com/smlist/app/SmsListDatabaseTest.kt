@@ -14,6 +14,8 @@ import com.smlist.app.data.db.TaskOccurrenceEntity
 import com.smlist.app.data.model.Importance
 import com.smlist.app.data.model.ReminderAnchorType
 import com.smlist.app.data.model.RepeatRuleType
+import com.smlist.app.domain.BackupParseResult
+import com.smlist.app.domain.TaskJsonBackup
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -174,6 +176,84 @@ class SmsListDatabaseTest {
             }
         } finally {
             db.close()
+        }
+    }
+
+    @Test
+    fun exportAndImportRestoresFullDatabaseAfterWipe() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sourceDb = Room.inMemoryDatabaseBuilder(context, SmsListDatabase::class.java).build()
+        val restoredDb = Room.inMemoryDatabaseBuilder(context, SmsListDatabase::class.java).build()
+        try {
+            val now = 4000L
+            val cat = CategoryEntity("cat-exp", "Personal", now, now)
+            val series = RecurringSeriesEntity(
+                id = "ser-exp",
+                ruleType = RepeatRuleType.DAILY,
+                createdAtEpochMs = now,
+                updatedAtEpochMs = now,
+            )
+            val task = TaskEntity(
+                id = "task-exp",
+                title = "Exported task",
+                notes = "Keep safe",
+                categoryId = cat.id,
+                importance = Importance.HIGH,
+                estimatedMinutes = 20,
+                deadlineLocalDate = "2026-12-20",
+                deadlineLocalTime = "18:00",
+                seriesId = series.id,
+                isPinned = true,
+                createdAtEpochMs = now,
+                updatedAtEpochMs = now,
+            )
+            val occ = TaskOccurrenceEntity(
+                id = "occ-exp",
+                taskId = task.id,
+                seriesId = series.id,
+                occurrenceDateIso = "2026-12-20",
+                deadlineLocalDate = "2026-12-20",
+                deadlineLocalTime = "18:00",
+                createdAtEpochMs = now,
+                updatedAtEpochMs = now,
+            )
+            val rem = ReminderEntity(
+                id = "rem-exp",
+                occurrenceId = occ.id,
+                anchorType = ReminderAnchorType.DEADLINE,
+                offsetMinutes = -15,
+                triggerAtEpochMs = now + 120_000L,
+                createdAtEpochMs = now,
+                updatedAtEpochMs = now,
+            )
+
+            sourceDb.categoryDao().insert(cat)
+            sourceDb.recurringSeriesDao().insert(series)
+            sourceDb.taskDao().insert(task)
+            sourceDb.occurrenceDao().insert(occ)
+            sourceDb.reminderDao().insert(rem)
+
+            val json = TaskJsonBackup.exportFromDatabase(sourceDb)
+            val parsed = TaskJsonBackup.parseFromJson(json) as BackupParseResult.Success
+
+            // Pre-populate a category with the same name under a different ID to verify collision remapping.
+            restoredDb.categoryDao().insert(CategoryEntity("cat-existing", "Personal", now, now))
+
+            val summary = TaskJsonBackup.importIntoDatabase(restoredDb, parsed.payload)
+            assertEquals(1, summary.tasksCount)
+            assertEquals(1, summary.remindersCount)
+
+            val loadedTask = restoredDb.taskDao().getById("task-exp")
+            assertNotNull(loadedTask)
+            assertEquals("Exported task", loadedTask!!.title)
+            assertEquals("cat-existing", loadedTask.categoryId)
+            assertEquals(true, loadedTask.isPinned)
+            assertNotNull(restoredDb.recurringSeriesDao().getById("ser-exp"))
+            assertNotNull(restoredDb.occurrenceDao().getById("occ-exp"))
+            assertNotNull(restoredDb.reminderDao().getById("rem-exp"))
+        } finally {
+            sourceDb.close()
+            restoredDb.close()
         }
     }
 }

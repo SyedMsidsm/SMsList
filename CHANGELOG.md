@@ -4,6 +4,17 @@ All work is grouped in the blocks it was done in. Each block was checked by the 
 
 ## 11 December 2026
 
+### Android Block 9 — Settings, appearance, accessibility, offline export/import, and optional app lock
+
+- Decisions applied (owner-approved): **D5** manual offline JSON Export/Import via Android file picker; **D7 / S10** optional biometric/device-PIN App Lock (`BiometricPrompt`) + `FLAG_SECURE` hide-in-Recents toggle, both off by default.
+- Added the **Settings** screen (opened from the top-right **Settings** button on Today):
+  - **Appearance:** Follow device, Light, or Dark strictly monochrome themes (persisted in DataStore; updates system bar contrast and Today's hero card immediately).
+  - **Reminders & sound:** Shortcut to the Reminders & sound setup screen plus configurable **Date-only reminder time** (default 9:00 AM, automatically reconciles future alarms on change).
+  - **Privacy & app lock (D7 / S10):** Optional fingerprint/face/device-PIN lock (`AppLockHelper` + `AppLockGateScreen`, re-locks when the app stops) and optional **Hide in Recents** (`FLAG_SECURE`).
+  - **Offline Export & Import (D5):** Pure-Kotlin `TaskJsonBackup` (`schemaVersion = 1`) exporting/importing categories, recurring series, tasks, occurrences, and reminders via Android's local document picker with transactional `@Upsert` restore, category name-collision remapping, automatic alarm reconciliation, and widget refresh — 100% offline with zero network permissions.
+- Accessibility pass across screens: TalkBack `contentDescription` labels on Done buttons (`Mark <task> done`), Settings switches, Calendar month navigation and day cells, merged Mon–Sun Progress bars, single-line ellipsis-safe bottom navigation tabs, 48 dp minimum touch targets, and 2.0× largest system font compatibility.
+- Added 3 unit tests (`TaskJsonBackupTest`), 1 Room round-trip export/import test (`SmsListDatabaseTest`), and 2 Compose UI tests (`SettingsScreen` + 2.0× font scale `TodayScreen`) — 48/48 unit tests and 17/17 instrumented tests passing; bumped `versionCode = 10` (`0.10.0-block9`).
+
 ### Android Block 8 — Home-screen widgets
 
 - Added three monochrome home-screen widget entries (**Compact 2×2**, **Wide 4×2**, **Expanded 4×4**) backed by adaptive `AppWidgetProvider`s (`CompactWidgetProvider`, `WideWidgetProvider`, `ExpandedWidgetProvider`) that re-adapt smoothly on launcher resize (`onAppWidgetOptionsChanged`) in both light (`res/values/colors.xml`) and dark (`res/values-night/colors.xml`) themes.

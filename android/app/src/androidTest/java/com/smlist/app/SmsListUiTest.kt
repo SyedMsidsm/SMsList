@@ -1,9 +1,14 @@
 package com.smlist.app
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import com.smlist.app.data.db.RecurringSeriesEntity
 import com.smlist.app.data.db.TaskEntity
 import com.smlist.app.data.db.TaskOccurrenceEntity
@@ -12,6 +17,7 @@ import com.smlist.app.data.model.RepeatRuleType
 import com.smlist.app.data.prefs.ReminderSettings
 import com.smlist.app.ui.progress.ProgressScreen
 import com.smlist.app.ui.reminders.ReminderSetupScreen
+import com.smlist.app.ui.settings.SettingsScreen
 import com.smlist.app.ui.tasks.TaskDetailsScreen
 import com.smlist.app.ui.tasks.TaskEditorScreen
 import com.smlist.app.ui.theme.SmsListTheme
@@ -209,5 +215,73 @@ class SmsListUiTest {
         composeRule.onNodeWithText("Finished report").assertIsDisplayed()
         composeRule.onNodeWithText("Reopen").performClick()
         assertTrue("Reopen button should trigger onReopen callback", reopened)
+    }
+
+    @Test
+    fun settingsScreenShowsAppearanceLockAndBackupControls() {
+        var openedReminders = false
+        composeRule.setContent {
+            SmsListTheme(darkTheme = true) {
+                SettingsScreen(
+                    settings = ReminderSettings(),
+                    onBack = {},
+                    onOpenRemindersSetup = { openedReminders = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Settings").assertIsDisplayed()
+        composeRule.onNodeWithText("Follow device").assertIsDisplayed()
+        composeRule.onNodeWithText("Light").assertIsDisplayed()
+        composeRule.onNodeWithText("Dark").assertIsDisplayed()
+        composeRule.onNodeWithText("Open reminders & sound").performClick()
+        assertTrue("Expected Reminders & Sound callback to fire", openedReminders)
+        composeRule.onNodeWithContentDescription("App lock").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Hide in recent apps").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Export JSON").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Import JSON").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun todayScreenRemainsUsableAtLargestFontScale() {
+        val task = TaskEntity(
+            id = "t-large",
+            title = "Check blood pressure and take evening medicine",
+            importance = Importance.HIGH,
+            deadlineLocalDate = "2026-12-11",
+            deadlineLocalTime = "20:00",
+            createdAtEpochMs = 1L,
+            updatedAtEpochMs = 1L,
+        )
+        var completed = false
+
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 2.0f),
+            ) {
+                SmsListTheme {
+                    TodayScreen(
+                        tasks = listOf(task),
+                        seriesById = emptyMap(),
+                        occurrences = emptyList(),
+                        categoriesById = emptyMap(),
+                        now = LocalDateTime.of(2026, 12, 11, 10, 0),
+                        onTaskClick = {},
+                        onPinTask = {},
+                        onUnpinTask = {},
+                        onCompleteItem = { _, _ -> completed = true },
+                        onDeleteOccurrence = {},
+                        onRescheduleRequest = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("DO THIS NEXT").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Mark Check blood pressure and take evening medicine done")
+            .performScrollTo()
+            .performClick()
+        assertTrue("Done button must remain clickable at 2.0x font scale", completed)
     }
 }

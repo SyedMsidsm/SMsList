@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -161,6 +162,8 @@ fun CalendarScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
+                        val prevMonthCd = stringResource(R.string.cd_prev_month)
+                        val nextMonthCd = stringResource(R.string.cd_next_month)
                         OutlinedButton(
                             onClick = {
                                 val prev = yearMonth.minusMonths(1)
@@ -169,7 +172,9 @@ fun CalendarScreen(
                             },
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .semantics { contentDescription = prevMonthCd },
                         ) {
                             Text("<", color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp)
                         }
@@ -187,7 +192,9 @@ fun CalendarScreen(
                             },
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .semantics { contentDescription = nextMonthCd },
                         ) {
                             Text(">", color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp)
                         }
@@ -242,7 +249,10 @@ fun CalendarScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
-                                            .semantics { selected = isSelected }
+                                            .semantics {
+                                                selected = isSelected
+                                                contentDescription = "$dayNum $monthLabel, $count scheduled"
+                                            }
                                             .clickable(role = Role.Button) {
                                                 selectedDateIso = date.toString()
                                             },

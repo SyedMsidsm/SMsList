@@ -2,7 +2,6 @@ package com.smlist.app.ui.today
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -38,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -126,7 +127,7 @@ fun TodayScreen(
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.action_reminders_setup),
+                        text = stringResource(R.string.settings_title),
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 14.sp,
                     )
@@ -447,7 +448,9 @@ private fun OverdueSingleTaskCard(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Mark ${task.title} done" },
                 ) {
                     Text(stringResource(R.string.action_done), fontSize = 13.sp)
                 }
@@ -478,7 +481,7 @@ private fun DoThisNextHeroCard(
     onDone: () -> Unit,
     onUnpin: () -> Unit,
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = MaterialTheme.colorScheme.background == SmsListColors.DarkBackground
     val heroBg = if (isDark) SmsListColors.DarkSurface else Color(0xFF252525)
     val heroFg = if (isDark) SmsListColors.Paper else SmsListColors.White
     val heroMuted = if (isDark) SmsListColors.DarkSecondaryText else Color(0xFFD0D0D0)
@@ -560,7 +563,9 @@ private fun DoThisNextHeroCard(
                         containerColor = heroFg,
                         contentColor = heroBg,
                     ),
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Mark ${ordered.task.title} done" },
                 ) {
                     Text(
                         text = stringResource(R.string.action_done),
@@ -680,7 +685,9 @@ private fun ReadyTaskCard(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Mark ${task.title} done" },
                 ) {
                     Text(stringResource(R.string.action_done), fontSize = 13.sp)
                 }
