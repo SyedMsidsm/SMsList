@@ -10,15 +10,19 @@ import com.smlist.app.data.db.TaskOccurrenceEntity
 import com.smlist.app.data.model.Importance
 import com.smlist.app.data.model.RepeatRuleType
 import com.smlist.app.data.prefs.ReminderSettings
+import com.smlist.app.ui.progress.ProgressScreen
 import com.smlist.app.ui.reminders.ReminderSetupScreen
 import com.smlist.app.ui.tasks.TaskDetailsScreen
 import com.smlist.app.ui.tasks.TaskEditorScreen
 import com.smlist.app.ui.theme.SmsListTheme
 import com.smlist.app.ui.today.TodayScreen
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 class SmsListUiTest {
 
@@ -174,5 +178,36 @@ class SmsListUiTest {
         composeRule.onNodeWithText("2. Precise timing (Alarms & reminders)").assertIsDisplayed()
         composeRule.onNodeWithText("3. Reminder sound").assertIsDisplayed()
         composeRule.onNodeWithText("Test reminder").assertIsDisplayed()
+    }
+
+    @Test
+    fun progressScreenDisplaysCompletedHistoryAndTriggersReopen() {
+        var reopened = false
+        val today = LocalDate.of(2026, 12, 11)
+        val completedMs = today.atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val doneTask = TaskEntity(
+            id = "done-1",
+            title = "Finished report",
+            completedAtEpochMs = completedMs,
+            createdAtEpochMs = 1L,
+            updatedAtEpochMs = completedMs,
+        )
+
+        composeRule.setContent {
+            SmsListTheme {
+                ProgressScreen(
+                    tasks = listOf(doneTask),
+                    occurrences = emptyList(),
+                    categoriesById = emptyMap(),
+                    today = today,
+                    onReopen = { reopened = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("This week").assertIsDisplayed()
+        composeRule.onNodeWithText("Finished report").assertIsDisplayed()
+        composeRule.onNodeWithText("Reopen").performClick()
+        assertTrue("Reopen button should trigger onReopen callback", reopened)
     }
 }

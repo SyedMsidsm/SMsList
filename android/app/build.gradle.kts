@@ -24,8 +24,8 @@ android {
         applicationId = "com.smlist.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.7.0-block5-6"
+        versionCode = 8
+        versionName = "0.8.0-block7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

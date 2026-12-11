@@ -88,10 +88,67 @@ object ReminderAlarmScheduler {
         db: SmsListDatabase,
         occurrenceId: String,
         nowMs: Long = System.currentTimeMillis(),
-    ) {
+    ): List<String> {
         val reminders = db.reminderDao().getForOccurrence(occurrenceId)
+        val activeIds = reminders
+            .filter {
+                it.deliveryState == ReminderDeliveryState.PENDING ||
+                    it.deliveryState == ReminderDeliveryState.SNOOZED
+            }
+            .map { it.id }
         reminders.forEach { cancel(context, it.id, occurrenceId) }
         db.reminderDao().cancelForOccurrence(occurrenceId, nowMs)
+        return activeIds
+    }
+
+    /**
+     * Undo support (SPEC.md): restores ONLY previously active reminders whose trigger time
+     * is still strictly in the future — never replays already-delivered or past reminders.
+     */
+    suspend fun restoreFutureRemindersByIds(
+        context: Context,
+        db: SmsListDatabase,
+        reminderIds: List<String>,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        reminderIds.forEach { remId ->
+            val rem = db.reminderDao().getById(remId) ?: return@forEach
+            if (rem.deliveryState != ReminderDeliveryState.CANCELLED) return@forEach
+            val targetMs = rem.snoozedUntilEpochMs ?: rem.triggerAtEpochMs
+            if (targetMs > nowMs) {
+                val restoredState = if (rem.snoozedUntilEpochMs != null) {
+                    ReminderDeliveryState.SNOOZED
+                } else {
+                    ReminderDeliveryState.PENDING
+                }
+                val restored = rem.copy(
+                    deliveryState = restoredState,
+                    updatedAtEpochMs = nowMs,
+                )
+                db.reminderDao().update(restored)
+                schedule(context, restored)
+            }
+        }
+    }
+
+    /**
+     * Two-step delete crash recovery (SPEC.md): if the app died during an Undo delete window,
+     * finish erasing all soft-deleted tasks and orphaned series cleanly on next launch.
+     */
+    suspend fun purgePendingDeletedOnLaunch(
+        context: Context,
+        db: SmsListDatabase,
+    ) {
+        val pending = db.taskDao().getPendingDeleted()
+        if (pending.isEmpty()) return
+        val nowMs = System.currentTimeMillis()
+        pending.forEach { task ->
+            db.occurrenceDao().getForTask(task.id).forEach { occ ->
+                cancelAllForOccurrence(context, db, occ.id, nowMs)
+            }
+        }
+        db.taskDao().purgePendingDeleted()
+        db.recurringSeriesDao().deleteOrphanedSeries()
     }
 
     suspend fun reconcileAllFutureAlarms(

@@ -8,6 +8,13 @@
     <string name="nav_today">Today</string>
     <string name="nav_tasks">Tasks</string>
     <string name="nav_calendar">Calendar</string>
+    <string name="nav_progress">Progress</string>
+
+    <string name="progress_this_week">This week</string>
+    <string name="progress_completed_history">Completed history</string>
+    <string name="progress_history_empty">No completed tasks yet. Finished tasks appear here.</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_reopen">Reopen</string>
 
     <string name="today_do_this_next">DO THIS NEXT</string>
     <string name="today_overdue_section">Overdue</string>
