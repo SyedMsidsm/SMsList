@@ -88,6 +88,7 @@ import com.smlist.app.ui.tasks.TaskDetailsScreen
 import com.smlist.app.ui.tasks.TaskEditorScreen
 import com.smlist.app.ui.theme.SmsListTheme
 import com.smlist.app.ui.today.TodayScreen
+import com.smlist.app.widget.SmsListWidgetUpdater
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -111,11 +112,15 @@ private enum class OverlayScreen {
 
 class MainActivity : ComponentActivity() {
     private val deepLinkTaskId = mutableStateOf<String?>(null)
+    private val deepLinkQuickCapture = mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(ReminderNotificationHelper.EXTRA_TASK_ID)?.let {
             deepLinkTaskId.value = it
+        }
+        if (intent.getBooleanExtra(SmsListWidgetUpdater.EXTRA_OPEN_QUICK_CAPTURE, false)) {
+            deepLinkQuickCapture.value = true
         }
     }
 
@@ -127,9 +132,12 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra(ReminderNotificationHelper.EXTRA_TASK_ID)?.let {
             deepLinkTaskId.value = it
         }
+        if (intent?.getBooleanExtra(SmsListWidgetUpdater.EXTRA_OPEN_QUICK_CAPTURE, false) == true) {
+            deepLinkQuickCapture.value = true
+        }
 
         val isColdStart = savedInstanceState == null && !hasPlayedOpeningThisLaunch
-        val shouldPlayOpening = isColdStart && deepLinkTaskId.value == null
+        val shouldPlayOpening = isColdStart && deepLinkTaskId.value == null && !deepLinkQuickCapture.value
         hasPlayedOpeningThisLaunch = true
         val db = SmsListDatabase.getInstance(applicationContext)
 
@@ -152,6 +160,15 @@ class MainActivity : ComponentActivity() {
                         overlayName = OverlayScreen.DETAILS.name
                         showOpening = false
                         deepLinkTaskId.value = null
+                    }
+                }
+                val pendingQuickCapture by deepLinkQuickCapture
+                LaunchedEffect(pendingQuickCapture) {
+                    if (pendingQuickCapture) {
+                        overlayName = OverlayScreen.NONE.name
+                        showOpening = false
+                        showQuickCapture = true
+                        deepLinkQuickCapture.value = false
                     }
                 }
 
@@ -206,6 +223,11 @@ class MainActivity : ComponentActivity() {
                 val seriesById = remember(seriesList) { seriesList.associateBy { it.id } }
                 val remindersByOccurrence = remember(allReminders) { allReminders.groupBy { it.occurrenceId } }
                 val undoLabel = stringResource(R.string.action_undo)
+
+                // Keep all home-screen widgets in sync whenever tasks or occurrences change.
+                LaunchedEffect(tasks, occurrences) {
+                    SmsListWidgetUpdater.refreshAllSuspend(applicationContext)
+                }
 
                 suspend fun showUndoSnackbar(message: String): SnackbarResult {
                     snackbarHostState.currentSnackbarData?.dismiss()
