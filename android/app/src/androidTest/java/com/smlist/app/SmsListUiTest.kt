@@ -15,8 +15,10 @@ import com.smlist.app.data.db.TaskOccurrenceEntity
 import com.smlist.app.data.model.Importance
 import com.smlist.app.data.model.RepeatRuleType
 import com.smlist.app.data.prefs.ReminderSettings
+import com.smlist.app.ui.calendar.CalendarScreen
 import com.smlist.app.ui.progress.ProgressScreen
 import com.smlist.app.ui.reminders.ReminderSetupScreen
+import com.smlist.app.ui.settings.AppLockGateScreen
 import com.smlist.app.ui.settings.SettingsScreen
 import com.smlist.app.ui.tasks.TaskDetailsScreen
 import com.smlist.app.ui.tasks.TaskEditorScreen
@@ -28,7 +30,10 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 class SmsListUiTest {
 
@@ -283,5 +288,47 @@ class SmsListUiTest {
             .performScrollTo()
             .performClick()
         assertTrue("Done button must remain clickable at 2.0x font scale", completed)
+    }
+
+    @Test
+    fun appLockGateScreenShowsLockPromptAndTriggersUnlock() {
+        var unlockTapped = false
+        composeRule.setContent {
+            SmsListTheme {
+                AppLockGateScreen(
+                    onUnlockClick = { unlockTapped = true },
+                    errorMessage = "Authentication canceled",
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Sms List is locked").assertIsDisplayed()
+        composeRule.onNodeWithText("Authentication canceled").assertIsDisplayed()
+        composeRule.onNodeWithText("Unlock").performClick()
+        assertTrue("Unlock button should trigger biometric/PIN prompt callback", unlockTapped)
+    }
+
+    @Test
+    fun calendarScreenExposesTalkBackLabelsForNavigationAndDays() {
+        val today = LocalDate.now()
+        composeRule.setContent {
+            SmsListTheme {
+                CalendarScreen(
+                    tasks = emptyList(),
+                    seriesById = emptyMap(),
+                    occurrences = emptyList(),
+                    categoriesById = emptyMap(),
+                    onTaskClick = {},
+                    onCompleteItem = { _, _ -> },
+                )
+            }
+        }
+
+        val monthLabel = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+            .format(YearMonth.from(today))
+        composeRule.onNodeWithContentDescription("Previous month").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Next month").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("${today.dayOfMonth} $monthLabel, 0 scheduled")
+            .assertIsDisplayed()
     }
 }
