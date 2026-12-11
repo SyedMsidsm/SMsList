@@ -24,8 +24,8 @@ android {
         applicationId = "com.smlist.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.10.0-block9"
+        versionCode = 11
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -144,9 +144,34 @@ abstract class VerifyMergedManifestTask : DefaultTask() {
         if (allowBackup != "false") {
             throw GradleException("S2 violation: android:allowBackup must be false (was $allowBackup)")
         }
+        val dataExtraction = appNode.attributes?.getNamedItemNS(androidNs, "dataExtractionRules")?.nodeValue
+        if (dataExtraction.isNullOrBlank()) {
+            throw GradleException("S2 violation: android:dataExtractionRules must be set")
+        }
+        val fullBackup = appNode.attributes?.getNamedItemNS(androidNs, "fullBackupContent")?.nodeValue
+        if (fullBackup.isNullOrBlank()) {
+            throw GradleException("S2 violation: android:fullBackupContent must be set")
+        }
         val cleartext = appNode.attributes?.getNamedItemNS(androidNs, "usesCleartextTraffic")?.nodeValue
         if (cleartext != "false") {
             throw GradleException("S9 violation: android:usesCleartextTraffic must be false (was $cleartext)")
+        }
+        if (variantName.get().equals("Release", ignoreCase = true)) {
+            val debuggable = appNode.attributes?.getNamedItemNS(androidNs, "debuggable")?.nodeValue
+            if (debuggable == "true") {
+                throw GradleException("S9 violation: Release manifest must not be debuggable")
+            }
+        }
+
+        // S3 check: only MainActivity (launcher) may be an exported app activity.
+        val activities = doc.getElementsByTagName("activity")
+        for (i in 0 until activities.length) {
+            val node = activities.item(i)
+            val name = node.attributes?.getNamedItemNS(androidNs, "name")?.nodeValue ?: continue
+            val exported = node.attributes?.getNamedItemNS(androidNs, "exported")?.nodeValue
+            if (name.startsWith("com.smlist.app.") && exported == "true" && name != "com.smlist.app.MainActivity") {
+                throw GradleException("S3 violation: activity $name must have android:exported=\"false\"")
+            }
         }
 
         // S3 check: only widget providers may be exported receivers; all alarm/action/restore receivers must be exported="false".
@@ -161,7 +186,18 @@ abstract class VerifyMergedManifestTask : DefaultTask() {
             }
         }
 
-        logger.lifecycle("Merged manifest security check passed for ${variantName.get()} (0 forbidden permissions, S2/S3/S9 verified).")
+        // S3 check: FileProvider and all providers must be exported="false".
+        val providers = doc.getElementsByTagName("provider")
+        for (i in 0 until providers.length) {
+            val node = providers.item(i)
+            val name = node.attributes?.getNamedItemNS(androidNs, "name")?.nodeValue ?: continue
+            val exported = node.attributes?.getNamedItemNS(androidNs, "exported")?.nodeValue
+            if (exported == "true") {
+                throw GradleException("S3 violation: provider $name must have android:exported=\"false\"")
+            }
+        }
+
+        logger.lifecycle("Merged manifest security check passed for ${variantName.get()} (0 forbidden permissions, S1/S2/S3/S9 verified).")
     }
 }
 
