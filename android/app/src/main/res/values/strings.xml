@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sms List</string>
+    <string name="cd_sm_logo">Sms List logo</string>
+    <string name="opening_skip_action">Skip opening animation</string>
+</resources>

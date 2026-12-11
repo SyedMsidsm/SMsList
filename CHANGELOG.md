@@ -4,6 +4,15 @@ All work is grouped in the blocks it was done in. Each block was checked by the 
 
 ## 6 December 2026
 
+### Android Block 0 — Decisions, skeleton app, signing, icon, and security base
+
+- Decisions recorded: **D1** Samsung Galaxy S24 Ultra (`SM-S928B`, Android 17 / API 37, One UI 9.0), **D2** minimum Android 8.0 (API 26), **D3** personally signed APK, package `com.smlist.app`.
+- Created the Kotlin + Jetpack Compose + Material 3 monochrome Android project in `android/` using Gradle 8.13 and a version catalog (`android/gradle/libs.versions.toml`).
+- Added the SM "Tick M" adaptive launcher icon from `design/logo/android/`, Android 12+ static splash screen, and cold-start `SM / List` draw-on opening animation in Compose (exact paths/timings from `design/logo/logo-geometry.json` and `docs/LOGO.md`, tap-to-skip, reduced-motion fade fallback).
+- Generated a personal release signing keystore outside the repository (configured via gitignored `android/local.properties`).
+- Added security base: S1 (`INTERNET` and `ACCESS_NETWORK_STATE` stripped + `verifyMergedManifestDebug`/`verifyMergedManifestRelease` Gradle checks), S2 (`allowBackup="false"`, `dataExtractionRules`, `fullBackupContent`), S8 (release log stripping via R8), S9 (R8 minify + shrink, `debuggable=false`, `usesCleartextTraffic="false"`).
+- Built signed release APK (`753 KB`), passed unit tests and manifest checks, and installed/launched on the Galaxy S24 Ultra.
+
 ### Block 4 — Black-and-white app and “SM / List” opening screen
 
 - The whole prototype is now black and white. `scripts/to_monochrome.py` converted every colour (253 values in `design/design.css`, `design/design.js`, `design/motion.html`) to a neutral grey of the same luminance, so contrast is unchanged.
