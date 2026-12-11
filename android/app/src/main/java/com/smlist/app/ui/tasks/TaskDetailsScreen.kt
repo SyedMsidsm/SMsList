@@ -48,11 +48,17 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smlist.app.R
+import com.smlist.app.data.db.ReminderEntity
 import com.smlist.app.data.db.TaskEntity
+import com.smlist.app.data.model.ReminderDeliveryState
 import com.smlist.app.domain.NextTaskOrderer
 import com.smlist.app.domain.NoteSegment
+import com.smlist.app.domain.ReminderPlanner
 import com.smlist.app.domain.SafeLinkParser
+import com.smlist.app.domain.SnoozeCalculator
 import com.smlist.app.domain.TaskScheduleValidator
+import com.smlist.app.reminders.ReminderNotificationHelper
+import com.smlist.app.reminders.SnoozeActivity
 import java.time.LocalDateTime
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -62,6 +68,7 @@ fun TaskDetailsScreen(
     categoryName: String?,
     repeatLabel: String? = null,
     activeOccurrenceId: String? = null,
+    reminders: List<ReminderEntity> = emptyList(),
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onTogglePin: (Boolean) -> Unit,
@@ -258,6 +265,77 @@ fun TaskDetailsScreen(
                                 }
                             },
                         )
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.label_reminders),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    val activeReminders = reminders.filter {
+                        it.deliveryState == ReminderDeliveryState.PENDING ||
+                            it.deliveryState == ReminderDeliveryState.SNOOZED
+                    }
+                    if (activeReminders.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.value_no_reminders),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 14.sp,
+                        )
+                    } else {
+                        val isExact = ReminderNotificationHelper.canScheduleExactAlarms(context)
+                        activeReminders.forEach { rem ->
+                            val label = if (rem.snoozedUntilEpochMs != null) {
+                                "Snoozed until ${SnoozeCalculator.formatSnoozedUntil(rem.snoozedUntilEpochMs)}"
+                            } else {
+                                ReminderPlanner.describeRule(
+                                    rem.anchorType,
+                                    rem.offsetMinutes,
+                                    rem.customLocalDateTime,
+                                )
+                            }
+                            Text(
+                                text = if (isExact) label else "$label (approximate)",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        if (activeOccurrenceId != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    val firstRem = activeReminders.first()
+                                    val intent = Intent(context, SnoozeActivity::class.java).apply {
+                                        putExtra(ReminderNotificationHelper.EXTRA_TASK_ID, task.id)
+                                        putExtra(ReminderNotificationHelper.EXTRA_OCCURRENCE_ID, activeOccurrenceId)
+                                        putExtra(ReminderNotificationHelper.EXTRA_REMINDER_ID, firstRem.id)
+                                    }
+                                    context.startActivity(intent)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_snooze),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
                     }
                 }
             }

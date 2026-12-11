@@ -4,6 +4,16 @@ All work is grouped in the blocks it was done in. Each block was checked by the 
 
 ## 11 December 2026
 
+### Android Blocks 5 & 6 — Reminders, notifications, sound, quiet hours, and reliability
+
+- Decisions applied: **D4** `AlarmManager.setAlarmClock()` with approximate fallback + visible label when exact-alarm access is denied; **D6 / S5** lock-screen privacy enabled by default (`VISIBILITY_PRIVATE` showing `"Task reminder"` until unlocked).
+- Added pure-Kotlin `ReminderPlanner` (start, deadline, advance before either, custom date/time, D8 9:00 AM date-only default, DST-safe), `QuietHoursEvaluator` (same-day and overnight wrap-around windows), and `SnoozeCalculator` (5/10/30/60 min presets, custom minutes, custom future date/time, deadline-unchanged warning when snoozed past deadline).
+- Added DataStore preferences (`ReminderPreferences`), bundled built-in noticeable chime (`res/raw/smlist_chime.wav`), and Security S7 `CustomAudioImporter` (`audio/*` only, ≤ 10 MB, app-private copy, `MediaPlayer` playback check, `FileProvider` read grant, visible fallback to built-in tone).
+- Added versioned notification channels (`reminders_sound_vN` rotated on sound change + permanent silent `reminders_quiet` channel with no catch-up burst), non-exported `ReminderAlarmReceiver`, `ReminderActionReceiver` (idempotent Done & Snooze validated against Room per S3/S4), `AlarmRestoreReceiver` (`BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, `MY_PACKAGE_REPLACED`), and non-exported `SnoozeActivity`.
+- Added reminder controls to **Task Editor** (with contextual `POST_NOTIFICATIONS` request on first reminder added) and **Task Details** (with **Snooze** action), plus the **Reminders & sound** setup screen showing notification permission, exact timing, sound configuration + **Test reminder**, quiet hours, lock-screen privacy, and Samsung Galaxy One UI battery steps.
+- Strengthened Gradle manifest check to also verify S3 (no exported app receivers).
+- Added 6 unit tests (`ReminderPlannerTest`, `QuietHoursAndSnoozeTest`) and 1 Compose UI test — 40/40 unit tests and 7/7 instrumented tests passing; bumped `versionCode = 7` (`0.7.0-block5-6`).
+
 ### Blocks 0–4 polish — Inter font, per-occurrence delete scope, and Compose UI tests
 
 - Converted and bundled the repo's SIL OFL **Inter** variable font (`design/assets/InterVariable.woff2` → `android/app/src/main/res/font/inter_variable.ttf`) and wired it into `SmsListTheme` (`SmsListTypography`) with tabular digits (`tnum`).

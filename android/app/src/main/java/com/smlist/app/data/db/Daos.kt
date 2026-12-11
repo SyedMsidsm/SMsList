@@ -84,6 +84,9 @@ interface OccurrenceDao {
     @Query("SELECT * FROM task_occurrences WHERE seriesId = :seriesId ORDER BY occurrenceDateIso ASC")
     suspend fun getAllForSeries(seriesId: String): List<TaskOccurrenceEntity>
 
+    @Query("SELECT * FROM task_occurrences WHERE taskId = :taskId AND seriesId IS NULL AND deletedAtEpochMs IS NULL LIMIT 1")
+    suspend fun getPrimarySingleOccurrence(taskId: String): TaskOccurrenceEntity?
+
     @Query("SELECT * FROM task_occurrences WHERE id = :id")
     suspend fun getById(id: String): TaskOccurrenceEntity?
 
@@ -117,8 +120,17 @@ interface OccurrenceDao {
 
 @Dao
 interface ReminderDao {
+    @Query("SELECT * FROM reminders ORDER BY triggerAtEpochMs ASC")
+    fun observeAll(): Flow<List<ReminderEntity>>
+
     @Query("SELECT * FROM reminders WHERE occurrenceId = :occurrenceId ORDER BY triggerAtEpochMs ASC")
     fun observeForOccurrence(occurrenceId: String): Flow<List<ReminderEntity>>
+
+    @Query("SELECT * FROM reminders WHERE occurrenceId = :occurrenceId ORDER BY triggerAtEpochMs ASC")
+    suspend fun getForOccurrence(occurrenceId: String): List<ReminderEntity>
+
+    @Query("SELECT * FROM reminders WHERE deliveryState IN ('PENDING', 'SNOOZED') ORDER BY triggerAtEpochMs ASC")
+    suspend fun getAllActive(): List<ReminderEntity>
 
     @Query("SELECT * FROM reminders WHERE id = :id")
     suspend fun getById(id: String): ReminderEntity?
@@ -128,4 +140,13 @@ interface ReminderDao {
 
     @Update
     suspend fun update(reminder: ReminderEntity)
+
+    @Query("UPDATE reminders SET deliveryState = 'CANCELLED', updatedAtEpochMs = :updatedAtEpochMs WHERE occurrenceId = :occurrenceId AND deliveryState IN ('PENDING', 'SNOOZED')")
+    suspend fun cancelForOccurrence(occurrenceId: String, updatedAtEpochMs: Long)
+
+    @Query("DELETE FROM reminders WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM reminders WHERE occurrenceId = :occurrenceId")
+    suspend fun deleteForOccurrence(occurrenceId: String)
 }

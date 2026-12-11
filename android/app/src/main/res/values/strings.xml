@@ -89,4 +89,19 @@
     <string name="action_delete_occurrence_only">Delete this occurrence only</string>
     <string name="action_delete_whole_series">Stop future repeats &amp; delete series</string>
     <string name="delete_missed_occurrence_message">This deletes only this missed occurrence. Future days in the repeating series stay intact.</string>
+
+    <string name="reminders_setup_title">Reminders &amp; sound</string>
+    <string name="action_reminders_setup">Reminders</string>
+    <string name="label_reminders">Reminders</string>
+    <string name="value_no_reminders">No reminders set</string>
+    <string name="channel_reminders_sound">Task reminders</string>
+    <string name="channel_reminders_sound_desc">Noticeable sound alerts for your scheduled tasks.</string>
+    <string name="channel_reminders_quiet">Reminders (quiet)</string>
+    <string name="channel_reminders_quiet_desc">Silent reminders delivered during quiet hours.</string>
+    <string name="notification_public_text">Task reminder</string>
+    <string name="action_snooze_5m">Snooze 5m</string>
+    <string name="action_snooze_more">Snooze…</string>
+    <string name="action_snooze">Snooze</string>
+    <string name="snooze_title">Snooze reminder</string>
+    <string name="action_snooze_confirm">Snooze</string>
 </resources>

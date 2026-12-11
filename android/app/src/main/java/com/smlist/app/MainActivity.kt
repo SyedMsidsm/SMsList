@@ -1,5 +1,6 @@
 package com.smlist.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -51,13 +52,23 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.smlist.app.data.db.CategoryEntity
 import com.smlist.app.data.db.RecurringSeriesEntity
+import com.smlist.app.data.db.ReminderEntity
 import com.smlist.app.data.db.SmsListDatabase
 import com.smlist.app.data.db.TaskEntity
+import com.smlist.app.data.db.TaskOccurrenceEntity
 import com.smlist.app.data.db.newStableId
+import com.smlist.app.data.model.ReminderDeliveryState
+import com.smlist.app.data.prefs.ReminderPreferences
+import com.smlist.app.data.prefs.ReminderSettings
 import com.smlist.app.domain.RecurrenceEngine
+import com.smlist.app.domain.ReminderPlanResult
+import com.smlist.app.domain.ReminderPlanner
+import com.smlist.app.reminders.ReminderAlarmScheduler
+import com.smlist.app.reminders.ReminderNotificationHelper
 import com.smlist.app.ui.calendar.CalendarScreen
 import com.smlist.app.ui.categories.CategoriesScreen
 import com.smlist.app.ui.logo.SmOpeningScreen
+import com.smlist.app.ui.reminders.ReminderSetupScreen
 import com.smlist.app.ui.tasks.AllTasksScreen
 import com.smlist.app.ui.tasks.QuickCaptureSheet
 import com.smlist.app.ui.tasks.RescheduleDialog
@@ -70,6 +81,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 private enum class MainTab {
     TODAY,
@@ -82,15 +94,29 @@ private enum class OverlayScreen {
     DETAILS,
     EDITOR,
     CATEGORIES,
+    REMINDER_SETUP,
 }
 
 class MainActivity : ComponentActivity() {
+    private val deepLinkTaskId = mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(ReminderNotificationHelper.EXTRA_TASK_ID)?.let {
+            deepLinkTaskId.value = it
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val shouldPlayOpening = savedInstanceState == null && !hasPlayedOpeningThisLaunch
+        intent?.getStringExtra(ReminderNotificationHelper.EXTRA_TASK_ID)?.let {
+            deepLinkTaskId.value = it
+        }
+
+        val shouldPlayOpening = savedInstanceState == null && !hasPlayedOpeningThisLaunch && deepLinkTaskId.value == null
         hasPlayedOpeningThisLaunch = true
         val db = SmsListDatabase.getInstance(applicationContext)
 
@@ -105,12 +131,36 @@ class MainActivity : ComponentActivity() {
                 var showQuickCapture by rememberSaveable { mutableStateOf(false) }
                 var rescheduleTarget by remember { mutableStateOf<RescheduleTarget?>(null) }
 
+                val pendingDeepLink by deepLinkTaskId
+                LaunchedEffect(pendingDeepLink) {
+                    if (pendingDeepLink != null) {
+                        selectedTaskId = pendingDeepLink
+                        overlayName = OverlayScreen.DETAILS.name
+                        showOpening = false
+                        deepLinkTaskId.value = null
+                    }
+                }
+
                 var now by remember { mutableStateOf(LocalDateTime.now()) }
+                val reminderSettings by remember { ReminderPreferences.observe(applicationContext) }
+                    .collectAsState(initial = ReminderSettings())
+
                 val lifecycleOwner = LocalLifecycleOwner.current
+                val scope = rememberCoroutineScope()
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
                             now = LocalDateTime.now()
+                            scope.launch {
+                                val settings = ReminderPreferences.get(applicationContext)
+                                ReminderNotificationHelper.ensureChannels(applicationContext, settings)
+                                ReminderAlarmScheduler.reconcileAllFutureAlarms(
+                                    context = applicationContext,
+                                    db = db,
+                                    settings = settings,
+                                    recalculateWallClock = false,
+                                )
+                            }
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -129,10 +179,11 @@ class MainActivity : ComponentActivity() {
                 val categories by remember { db.categoryDao().observeAll() }.collectAsState(initial = emptyList())
                 val seriesList by remember { db.recurringSeriesDao().observeAll() }.collectAsState(initial = emptyList())
                 val occurrences by remember { db.occurrenceDao().observeAllActive() }.collectAsState(initial = emptyList())
+                val allReminders by remember { db.reminderDao().observeAll() }.collectAsState(initial = emptyList())
 
                 val categoriesById = remember(categories) { categories.associateBy { it.id } }
                 val seriesById = remember(seriesList) { seriesList.associateBy { it.id } }
-                val scope = rememberCoroutineScope()
+                val remindersByOccurrence = remember(allReminders) { allReminders.groupBy { it.occurrenceId } }
 
                 // Materialize missing recurring occurrences whenever tasks, series, or the local date changes.
                 LaunchedEffect(tasks, seriesList, now.toLocalDate()) {
@@ -166,12 +217,17 @@ class MainActivity : ComponentActivity() {
                                 completedAtEpochMs = nowMs,
                                 updatedAtEpochMs = nowMs,
                             )
+                            ReminderAlarmScheduler.cancelAllForOccurrence(applicationContext, db, occurrenceId, nowMs)
                         } else {
                             db.taskDao().markCompleted(
                                 id = taskId,
                                 completedAtEpochMs = nowMs,
                                 updatedAtEpochMs = nowMs,
                             )
+                            db.occurrenceDao().getPrimarySingleOccurrence(taskId)?.let { singleOcc ->
+                                db.occurrenceDao().markCompleted(singleOcc.id, nowMs, nowMs)
+                                ReminderAlarmScheduler.cancelAllForOccurrence(applicationContext, db, singleOcc.id, nowMs)
+                            }
                         }
                     }
                 }
@@ -189,7 +245,7 @@ class MainActivity : ComponentActivity() {
                             selectedTaskId = null
                             overlayName = OverlayScreen.NONE.name
                         }
-                        OverlayScreen.CATEGORIES -> {
+                        OverlayScreen.CATEGORIES, OverlayScreen.REMINDER_SETUP -> {
                             overlayName = OverlayScreen.NONE.name
                         }
                         OverlayScreen.NONE -> {
@@ -272,10 +328,19 @@ class MainActivity : ComponentActivity() {
                                                     onDeleteOccurrence = { occId ->
                                                         scope.launch {
                                                             val nowMs = System.currentTimeMillis()
+                                                            ReminderAlarmScheduler.cancelAllForOccurrence(
+                                                                applicationContext,
+                                                                db,
+                                                                occId,
+                                                                nowMs,
+                                                            )
                                                             db.occurrenceDao().markDeleted(occId, nowMs, nowMs)
                                                         }
                                                     },
                                                     onRescheduleRequest = { target -> rescheduleTarget = target },
+                                                    onOpenRemindersSetup = {
+                                                        overlayName = OverlayScreen.REMINDER_SETUP.name
+                                                    },
                                                 )
                                             }
 
@@ -317,10 +382,10 @@ class MainActivity : ComponentActivity() {
                                 val repeatLabel = task?.seriesId?.let { seriesById[it] }
                                     ?.let { RecurrenceEngine.describeSeries(it) }
                                 val todayIso = now.toLocalDate().toString()
-                                val activeOccId = if (task?.seriesId != null) {
+                                val activeOccId = task?.let { t ->
                                     occurrences
                                         .filter {
-                                            it.taskId == task.id &&
+                                            it.taskId == t.id &&
                                                 it.deletedAtEpochMs == null &&
                                                 it.completedAtEpochMs == null
                                         }
@@ -329,14 +394,15 @@ class MainActivity : ComponentActivity() {
                                             list.firstOrNull { it.occurrenceDateIso == todayIso } ?: list.firstOrNull()
                                         }
                                         ?.id
-                                } else {
-                                    null
                                 }
+                                val taskReminders = activeOccId?.let { remindersByOccurrence[it] }.orEmpty()
+
                                 TaskDetailsScreen(
                                     task = task,
                                     categoryName = task?.categoryId?.let { categoriesById[it]?.name },
                                     repeatLabel = repeatLabel,
                                     activeOccurrenceId = activeOccId,
+                                    reminders = taskReminders,
                                     onBack = {
                                         selectedTaskId = null
                                         overlayName = OverlayScreen.NONE.name
@@ -362,6 +428,12 @@ class MainActivity : ComponentActivity() {
                                         overlayName = OverlayScreen.NONE.name
                                         scope.launch {
                                             val nowMs = System.currentTimeMillis()
+                                            ReminderAlarmScheduler.cancelAllForOccurrence(
+                                                applicationContext,
+                                                db,
+                                                occId,
+                                                nowMs,
+                                            )
                                             db.occurrenceDao().markDeleted(occId, nowMs, nowMs)
                                         }
                                     },
@@ -371,7 +443,16 @@ class MainActivity : ComponentActivity() {
                                         selectedTaskId = null
                                         overlayName = OverlayScreen.NONE.name
                                         scope.launch {
+                                            val nowMs = System.currentTimeMillis()
                                             if (idToDelete != null) {
+                                                occurrences.filter { it.taskId == idToDelete }.forEach { occ ->
+                                                    ReminderAlarmScheduler.cancelAllForOccurrence(
+                                                        applicationContext,
+                                                        db,
+                                                        occ.id,
+                                                        nowMs,
+                                                    )
+                                                }
                                                 db.taskDao().hardDelete(idToDelete)
                                             }
                                             if (seriesToDelete != null) {
@@ -389,9 +470,23 @@ class MainActivity : ComponentActivity() {
                                     null
                                 }
                                 val existingSeries = existing?.seriesId?.let { seriesById[it] }
+                                val existingOccId = existing?.let { t ->
+                                    occurrences
+                                        .filter { it.taskId == t.id && it.deletedAtEpochMs == null && it.completedAtEpochMs == null }
+                                        .minByOrNull { it.occurrenceDateIso }
+                                        ?.id
+                                }
+                                val existingReminders = existingOccId?.let { remindersByOccurrence[it] }
+                                    .orEmpty()
+                                    .filter {
+                                        it.deliveryState == ReminderDeliveryState.PENDING ||
+                                            it.deliveryState == ReminderDeliveryState.SNOOZED
+                                    }
+
                                 TaskEditorScreen(
                                     existingTask = existing,
                                     existingSeries = existingSeries,
+                                    existingReminders = existingReminders,
                                     initialTitle = editorDraftTitle,
                                     categories = categories,
                                     onCreateCategory = { name, onCreated ->
@@ -428,7 +523,6 @@ class MainActivity : ComponentActivity() {
                                             val nowMs = System.currentTimeMillis()
                                             val today = LocalDate.now()
 
-                                            // Create, update, or remove RecurringSeriesEntity as needed.
                                             val finalSeriesId: String? = when {
                                                 draft.repeatRuleType == null -> {
                                                     if (existingSeries != null) {
@@ -449,7 +543,6 @@ class MainActivity : ComponentActivity() {
                                                         updatedAtEpochMs = nowMs,
                                                     )
                                                     db.recurringSeriesDao().update(updatedSeries)
-                                                    // Schedule edits apply to future occurrences only, preserving history.
                                                     db.occurrenceDao().deleteFutureUnfinishedForSeries(
                                                         existingSeries.id,
                                                         today.toString(),
@@ -503,6 +596,7 @@ class MainActivity : ComponentActivity() {
                                                 ).also { db.taskDao().insert(it) }
                                             }
 
+                                            var targetOcc: TaskOccurrenceEntity? = null
                                             if (finalSeriesId != null) {
                                                 val series = db.recurringSeriesDao().getById(finalSeriesId)
                                                 if (series != null) {
@@ -518,6 +612,77 @@ class MainActivity : ComponentActivity() {
                                                     )
                                                     if (missing.isNotEmpty()) {
                                                         db.occurrenceDao().insertAllIgnore(missing)
+                                                    }
+                                                    val allForSeries = db.occurrenceDao().getAllForSeries(series.id)
+                                                        .filter { it.deletedAtEpochMs == null && it.completedAtEpochMs == null }
+                                                    targetOcc = allForSeries.firstOrNull { it.occurrenceDateIso >= today.toString() }
+                                                        ?: allForSeries.firstOrNull()
+                                                }
+                                            } else {
+                                                val existingSingle = db.occurrenceDao().getPrimarySingleOccurrence(savedTask.id)
+                                                val occDate = savedTask.deadlineLocalDate
+                                                    ?: savedTask.startLocalDateTime?.take(10)
+                                                    ?: today.toString()
+                                                if (existingSingle != null) {
+                                                    targetOcc = existingSingle.copy(
+                                                        occurrenceDateIso = occDate,
+                                                        startLocalDateTime = savedTask.startLocalDateTime,
+                                                        deadlineLocalDate = savedTask.deadlineLocalDate,
+                                                        deadlineLocalTime = savedTask.deadlineLocalTime,
+                                                        updatedAtEpochMs = nowMs,
+                                                    ).also { db.occurrenceDao().update(it) }
+                                                } else if (draft.reminders.isNotEmpty()) {
+                                                    targetOcc = TaskOccurrenceEntity(
+                                                        taskId = savedTask.id,
+                                                        seriesId = null,
+                                                        occurrenceDateIso = occDate,
+                                                        startLocalDateTime = savedTask.startLocalDateTime,
+                                                        deadlineLocalDate = savedTask.deadlineLocalDate,
+                                                        deadlineLocalTime = savedTask.deadlineLocalTime,
+                                                        createdAtEpochMs = nowMs,
+                                                        updatedAtEpochMs = nowMs,
+                                                    ).also { db.occurrenceDao().insert(it) }
+                                                }
+                                            }
+
+                                            // Replace obsolete reminders for this occurrence and schedule new ones.
+                                            if (targetOcc != null) {
+                                                val oldReminders = db.reminderDao().getForOccurrence(targetOcc.id)
+                                                oldReminders.forEach { old ->
+                                                    ReminderAlarmScheduler.cancel(applicationContext, old.id, targetOcc.id)
+                                                }
+                                                db.reminderDao().deleteForOccurrence(targetOcc.id)
+
+                                                val settings = ReminderPreferences.get(applicationContext)
+                                                ReminderNotificationHelper.ensureChannels(applicationContext, settings)
+                                                val dateOnlyTime = LocalTime.of(
+                                                    (settings.dateOnlyReminderMinutes / 60).coerceIn(0, 23),
+                                                    (settings.dateOnlyReminderMinutes % 60).coerceIn(0, 59),
+                                                )
+
+                                                draft.reminders.forEach { remDraft ->
+                                                    val planned = ReminderPlanner.computeTrigger(
+                                                        anchorType = remDraft.anchorType,
+                                                        offsetMinutes = remDraft.offsetMinutes,
+                                                        customLocalDateTime = remDraft.customLocalDateTime,
+                                                        startLocalDateTime = targetOcc.startLocalDateTime ?: savedTask.startLocalDateTime,
+                                                        deadlineLocalDate = targetOcc.deadlineLocalDate ?: savedTask.deadlineLocalDate,
+                                                        deadlineLocalTime = targetOcc.deadlineLocalTime ?: savedTask.deadlineLocalTime,
+                                                        dateOnlyDefaultTime = dateOnlyTime,
+                                                    )
+                                                    if (planned is ReminderPlanResult.Planned) {
+                                                        val entity = ReminderEntity(
+                                                            occurrenceId = targetOcc.id,
+                                                            anchorType = remDraft.anchorType,
+                                                            offsetMinutes = remDraft.offsetMinutes,
+                                                            customLocalDateTime = remDraft.customLocalDateTime,
+                                                            triggerAtEpochMs = planned.triggerAtEpochMs,
+                                                            deliveryState = ReminderDeliveryState.PENDING,
+                                                            createdAtEpochMs = nowMs,
+                                                            updatedAtEpochMs = nowMs,
+                                                        )
+                                                        db.reminderDao().insert(entity)
+                                                        ReminderAlarmScheduler.schedule(applicationContext, entity)
                                                     }
                                                 }
                                             }
@@ -549,6 +714,13 @@ class MainActivity : ComponentActivity() {
                                     onDeleteCategory = { catId ->
                                         scope.launch { db.categoryDao().deleteById(catId) }
                                     },
+                                )
+                            }
+
+                            OverlayScreen.REMINDER_SETUP -> {
+                                ReminderSetupScreen(
+                                    settings = reminderSettings,
+                                    onBack = { overlayName = OverlayScreen.NONE.name },
                                 )
                             }
                         }
@@ -612,6 +784,13 @@ class MainActivity : ComponentActivity() {
                                                 )
                                             }
                                         }
+                                        val settings = ReminderPreferences.get(applicationContext)
+                                        ReminderAlarmScheduler.reconcileAllFutureAlarms(
+                                            context = applicationContext,
+                                            db = db,
+                                            settings = settings,
+                                            recalculateWallClock = true,
+                                        )
                                     }
                                 },
                             )

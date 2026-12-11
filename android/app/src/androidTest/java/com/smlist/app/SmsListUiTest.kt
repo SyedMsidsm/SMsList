@@ -9,6 +9,8 @@ import com.smlist.app.data.db.TaskEntity
 import com.smlist.app.data.db.TaskOccurrenceEntity
 import com.smlist.app.data.model.Importance
 import com.smlist.app.data.model.RepeatRuleType
+import com.smlist.app.data.prefs.ReminderSettings
+import com.smlist.app.ui.reminders.ReminderSetupScreen
 import com.smlist.app.ui.tasks.TaskDetailsScreen
 import com.smlist.app.ui.tasks.TaskEditorScreen
 import com.smlist.app.ui.theme.SmsListTheme
@@ -155,5 +157,22 @@ class SmsListUiTest {
         composeRule.onNodeWithText("Urgent 50m task").assertIsDisplayed()
         composeRule.onNodeWithText("Overdue").assertIsDisplayed()
         composeRule.onNodeWithText("Daily walk").assertIsDisplayed()
+    }
+
+    @Test
+    fun reminderSetupScreenShowsDistinctPermissionTimingSoundStates() {
+        composeRule.setContent {
+            SmsListTheme {
+                ReminderSetupScreen(
+                    settings = ReminderSettings(),
+                    onBack = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("1. Notification permission").assertIsDisplayed()
+        composeRule.onNodeWithText("2. Precise timing (Alarms & reminders)").assertIsDisplayed()
+        composeRule.onNodeWithText("3. Reminder sound").assertIsDisplayed()
+        composeRule.onNodeWithText("Test reminder").assertIsDisplayed()
     }
 }

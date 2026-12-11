@@ -89,10 +89,11 @@ object TodayProjection {
         val tasksById = tasks.filter { it.deletedAtEpochMs == null }.associateBy { it.id }
         val result = mutableListOf<AgendaItem>()
 
-        // 1. Recurring occurrences scheduled on this date
+        // 1. Recurring occurrences scheduled on this date (seriesId != null avoids double-listing single tasks with reminder occurrences)
         occurrences
             .filter {
-                it.deletedAtEpochMs == null &&
+                it.seriesId != null &&
+                    it.deletedAtEpochMs == null &&
                     it.completedAtEpochMs == null &&
                     (it.occurrenceDateIso == dateIso ||
                         it.deadlineLocalDate == dateIso ||
@@ -151,7 +152,12 @@ object TodayProjection {
             .map { it.id }.toSet()
 
         occurrences
-            .filter { it.deletedAtEpochMs == null && it.completedAtEpochMs == null && it.taskId in activeTaskIds }
+            .filter {
+                it.seriesId != null &&
+                    it.deletedAtEpochMs == null &&
+                    it.completedAtEpochMs == null &&
+                    it.taskId in activeTaskIds
+            }
             .forEach { occ ->
                 val iso = occ.deadlineLocalDate ?: occ.occurrenceDateIso
                 if (iso.startsWith(prefix)) {

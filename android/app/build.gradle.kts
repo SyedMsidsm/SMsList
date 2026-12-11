@@ -24,8 +24,8 @@ android {
         applicationId = "com.smlist.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.5.1-block4"
+        versionCode = 7
+        versionName = "0.7.0-block5-6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -90,6 +90,7 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.androidx.datastore.preferences)
     ksp(libs.androidx.room.compiler)
 
     debugImplementation(libs.androidx.ui.tooling)
@@ -146,7 +147,18 @@ abstract class VerifyMergedManifestTask : DefaultTask() {
             throw GradleException("S9 violation: android:usesCleartextTraffic must be false (was $cleartext)")
         }
 
-        logger.lifecycle("Merged manifest security check passed for ${variantName.get()} (0 forbidden permissions, allowBackup=false, usesCleartextTraffic=false).")
+        // S3 check: no app-owned receiver may be exported.
+        val receivers = doc.getElementsByTagName("receiver")
+        for (i in 0 until receivers.length) {
+            val node = receivers.item(i)
+            val name = node.attributes?.getNamedItemNS(androidNs, "name")?.nodeValue ?: continue
+            val exported = node.attributes?.getNamedItemNS(androidNs, "exported")?.nodeValue
+            if (name.startsWith("com.smlist.app.") && exported == "true") {
+                throw GradleException("S3 violation: receiver $name must have android:exported=\"false\"")
+            }
+        }
+
+        logger.lifecycle("Merged manifest security check passed for ${variantName.get()} (0 forbidden permissions, S2/S3/S9 verified).")
     }
 }
 

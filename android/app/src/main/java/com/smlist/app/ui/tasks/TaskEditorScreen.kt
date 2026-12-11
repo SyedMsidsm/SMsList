@@ -1,7 +1,11 @@
 package com.smlist.app.ui.tasks
 
+import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,17 +51,28 @@ import androidx.compose.ui.unit.sp
 import com.smlist.app.R
 import com.smlist.app.data.db.CategoryEntity
 import com.smlist.app.data.db.RecurringSeriesEntity
+import com.smlist.app.data.db.ReminderEntity
 import com.smlist.app.data.db.TaskEntity
 import com.smlist.app.data.model.Importance
+import com.smlist.app.data.model.ReminderAnchorType
 import com.smlist.app.data.model.RepeatRuleType
 import com.smlist.app.domain.ConflictDetector
 import com.smlist.app.domain.RecurrenceEngine
+import com.smlist.app.domain.ReminderPlanResult
+import com.smlist.app.domain.ReminderPlanner
 import com.smlist.app.domain.TaskScheduleValidator
 import com.smlist.app.domain.ValidationResult
+import com.smlist.app.reminders.ReminderNotificationHelper
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+
+data class ReminderDraft(
+    val anchorType: ReminderAnchorType,
+    val offsetMinutes: Int = 0,
+    val customLocalDateTime: String? = null,
+)
 
 data class TaskDraft(
     val title: String,
@@ -72,6 +87,7 @@ data class TaskDraft(
     val weekdaysMask: Int = 0,
     val intervalDays: Int? = null,
     val repeatEndDateIso: String? = null,
+    val reminders: List<ReminderDraft> = emptyList(),
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -79,6 +95,7 @@ data class TaskDraft(
 fun TaskEditorScreen(
     existingTask: TaskEntity?,
     existingSeries: RecurringSeriesEntity? = null,
+    existingReminders: List<ReminderEntity> = emptyList(),
     initialTitle: String = "",
     categories: List<CategoryEntity>,
     onCreateCategory: (String, onCreated: (String) -> Unit) -> Unit,
@@ -127,7 +144,59 @@ fun TaskEditorScreen(
         mutableStateOf(existingSeries?.endDateIso)
     }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var reminderNotice by rememberSaveable { mutableStateOf<String?>(null) }
     var showNewCategoryDialog by rememberSaveable { mutableStateOf(false) }
+    var reminders by androidx.compose.runtime.remember(existingTask?.id, existingReminders) {
+        mutableStateOf(
+            existingReminders.map {
+                ReminderDraft(
+                    anchorType = it.anchorType,
+                    offsetMinutes = it.offsetMinutes,
+                    customLocalDateTime = it.customLocalDateTime,
+                )
+            },
+        )
+    }
+
+    val notificationPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        reminderNotice = if (granted) {
+            null
+        } else {
+            "Notifications are off — your reminder is saved, and you can enable notifications anytime in Reminders setup."
+        }
+    }
+
+    fun requestNotificationPermissionIfNeeded() {
+        if (!ReminderNotificationHelper.hasNotificationPermission(context)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                reminderNotice = "Notifications are currently disabled in system settings."
+            }
+        }
+    }
+
+    fun addReminder(draft: ReminderDraft) {
+        val check = ReminderPlanner.computeTrigger(
+            anchorType = draft.anchorType,
+            offsetMinutes = draft.offsetMinutes,
+            customLocalDateTime = draft.customLocalDateTime,
+            startLocalDateTime = startLocalDateTime,
+            deadlineLocalDate = deadlineLocalDate,
+            deadlineLocalTime = deadlineLocalTime,
+        )
+        if (check is ReminderPlanResult.Invalid) {
+            errorMessage = check.message
+            return
+        }
+        errorMessage = null
+        if (draft !in reminders) {
+            reminders = reminders + draft
+        }
+        requestNotificationPermissionIfNeeded()
+    }
 
     val importance = Importance.valueOf(importanceName)
     val repeatRuleType = repeatTypeName?.let { RepeatRuleType.valueOf(it) }
@@ -171,6 +240,22 @@ fun TaskEditorScreen(
             return
         }
 
+        // Validate every configured reminder still has its required start/deadline anchor.
+        for (rem in reminders) {
+            val check = ReminderPlanner.computeTrigger(
+                anchorType = rem.anchorType,
+                offsetMinutes = rem.offsetMinutes,
+                customLocalDateTime = rem.customLocalDateTime,
+                startLocalDateTime = startLocalDateTime,
+                deadlineLocalDate = deadlineLocalDate,
+                deadlineLocalTime = deadlineLocalTime,
+            )
+            if (check is ReminderPlanResult.Invalid) {
+                errorMessage = check.message
+                return
+            }
+        }
+
         when (
             val result = TaskScheduleValidator.validate(
                 title = title,
@@ -199,6 +284,7 @@ fun TaskEditorScreen(
                         weekdaysMask = if (repeatRuleType == RepeatRuleType.WEEKDAYS) weekdaysMask else 0,
                         intervalDays = parsedInterval,
                         repeatEndDateIso = if (repeatRuleType != null) repeatEndDateIso else null,
+                        reminders = reminders,
                     ),
                 )
             }
@@ -619,6 +705,134 @@ fun TaskEditorScreen(
                     showClear = repeatEndDateIso != null,
                     onClear = { repeatEndDateIso = null },
                 )
+            }
+
+            // Reminders (Block 5)
+            SectionLabel(stringResource(R.string.label_reminders))
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (reminders.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.value_no_reminders),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 14.sp,
+                        )
+                    } else {
+                        reminders.forEachIndexed { idx, rem ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = ReminderPlanner.describeRule(
+                                        rem.anchorType,
+                                        rem.offsetMinutes,
+                                        rem.customLocalDateTime,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedButton(
+                                    onClick = { reminders = reminders.filterIndexed { i, _ -> i != idx } },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) {
+                                    Text("Remove", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                        if (!ReminderNotificationHelper.canScheduleExactAlarms(context)) {
+                            Text(
+                                text = "Timing is approximate until Alarms & reminders access is enabled in Reminders setup.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+
+                    if (reminderNotice != null) {
+                        Text(
+                            text = reminderNotice!!,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { addReminder(ReminderDraft(ReminderAnchorType.DEADLINE, 0)) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("At deadline", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp) }
+
+                        OutlinedButton(
+                            onClick = { addReminder(ReminderDraft(ReminderAnchorType.DEADLINE, 15)) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("15m before due", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp) }
+
+                        OutlinedButton(
+                            onClick = { addReminder(ReminderDraft(ReminderAnchorType.START, 0)) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("At start", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp) }
+
+                        OutlinedButton(
+                            onClick = {
+                                val init = LocalDateTime.now().plusMinutes(2).withSecond(0).withNano(0)
+                                DatePickerDialog(
+                                    context,
+                                    { _, year, month, day ->
+                                        val pickedDate = LocalDate.of(year, month + 1, day)
+                                        TimePickerDialog(
+                                            context,
+                                            { _, hour, minute ->
+                                                val custom = LocalDateTime.of(
+                                                    pickedDate,
+                                                    LocalTime.of(hour, minute),
+                                                ).toString()
+                                                addReminder(
+                                                    ReminderDraft(
+                                                        anchorType = ReminderAnchorType.CUSTOM,
+                                                        offsetMinutes = 0,
+                                                        customLocalDateTime = custom,
+                                                    ),
+                                                )
+                                            },
+                                            init.hour,
+                                            init.minute,
+                                            false,
+                                        ).show()
+                                    },
+                                    init.year,
+                                    init.monthValue - 1,
+                                    init.dayOfMonth,
+                                ).show()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("Custom time", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp) }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
