@@ -144,6 +144,7 @@
     <string name="widget_upcoming_kicker">UPCOMING</string>
     <string name="widget_add_task">Add task</string>
     <string name="widget_add_short">+ Add</string>
+    <string name="widget_add_plus">+</string>
     <string name="widget_open_short">Open</string>
     <string name="widget_open_all">Open Sms List</string>
 </resources>

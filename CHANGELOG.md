@@ -4,6 +4,12 @@ All work is grouped in the blocks it was done in. Each block was checked by the 
 
 ## 11 December 2026
 
+### Release `v1.0.1` — Scrollable tasks in all home-screen widgets
+
+- Made all three monochrome widget sizes (**Compact 2×2**, **Wide 4×2**, and **Expanded 4×4**) vertically scrollable on Android 12+ (`RemoteViews.RemoteCollectionItems` with 100% `FLAG_IMMUTABLE` explicit `PendingIntent`s per S3).
+- Replaced the tall fixed hero card + footer in `widget_expanded.xml` (which could squeeze the `ListView` out of sight on 4×2 heights) with a slim `48 dp` header and a full-height `ListView` that scrolls through **all** tasks: the inverted **DO THIS NEXT** hero card (`widget_hero_row.xml`), every remaining ready task (`widget_list_row.xml`), and upcoming tasks underneath.
+- Upgraded Galaxy S24 Ultra in place to `1.0.1` (`versionCode = 13`); full `gradlew check` (48/48 unit tests, 0 Lint errors, S1/S2/S3/S9 manifest verification) passed.
+
 ### Android Block 10 — Hardening and release (`v1.0.0`)
 
 - Decision applied (**D10**): added MIT [LICENSE](LICENSE) at repository root with SIL OFL 1.1 notice for the bundled Inter variable font.

@@ -4,23 +4,23 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:padding="14dp">
+    android:orientation="vertical"
+    android:padding="12dp">
 
+    <!-- Compact top bar so Wide (4x2) has maximum vertical height for scrolling tasks -->
     <LinearLayout
-        android:id="@+id/widget_text_container"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="vertical"
-        android:paddingEnd="10dp">
+        android:orientation="horizontal">
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:id="@+id/widget_open_app"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:gravity="center_vertical"
+            android:minHeight="48dp"
             android:orientation="horizontal">
 
             <ImageView
@@ -30,48 +30,99 @@
                 android:src="@mipmap/ic_launcher" />
 
             <TextView
-                android:id="@+id/widget_kicker"
+                android:id="@+id/widget_header_title"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="@string/today_do_this_next"
-                android:textColor="@color/widget_text_secondary"
-                android:textSize="11sp"
+                android:text="@string/nav_today"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="15sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <TextView
-            android:id="@+id/widget_title"
-            android:layout_width="match_parent"
+            android:id="@+id/widget_quick_add"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:text="@string/widget_empty_title"
+            android:background="@drawable/widget_btn_outline"
+            android:contentDescription="@string/cd_add_task"
+            android:gravity="center"
+            android:minHeight="48dp"
+            android:minWidth="48dp"
+            android:paddingHorizontal="12dp"
+            android:text="@string/widget_add_short"
             android:textColor="@color/widget_text_primary"
-            android:textSize="16sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_subtitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:text="@string/widget_empty_subtitle"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="12sp" />
     </LinearLayout>
 
+    <ListView
+        android:id="@+id/widget_task_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="6dp"
+        android:paddingBottom="4dp"
+        android:scrollbars="vertical" />
+
     <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:id="@+id/widget_status_card"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/widget_text_container"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingEnd="8dp">
+
+            <TextView
+                android:id="@+id/widget_kicker"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/app_name"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="@string/widget_empty_title"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_empty_subtitle"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/widget_primary_action"
@@ -80,26 +131,10 @@
             android:background="@drawable/widget_btn_primary"
             android:gravity="center"
             android:minHeight="48dp"
-            android:minWidth="72dp"
-            android:paddingHorizontal="14dp"
-            android:text="@string/action_done"
+            android:minWidth="68dp"
+            android:paddingHorizontal="12dp"
+            android:text="@string/widget_add_task"
             android:textColor="@color/widget_btn_primary_fg"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_quick_add"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/widget_btn_outline"
-            android:contentDescription="@string/cd_add_task"
-            android:gravity="center"
-            android:minHeight="48dp"
-            android:minWidth="72dp"
-            android:paddingHorizontal="14dp"
-            android:text="@string/widget_add_short"
-            android:textColor="@color/widget_text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>

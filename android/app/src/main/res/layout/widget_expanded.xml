@@ -5,32 +5,43 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="12dp">
 
+    <!-- Compact top bar: tapping title/logo opens Sms List; + Add opens Quick Capture -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:contentDescription="@string/cd_sm_logo"
-            android:src="@mipmap/ic_launcher" />
-
-        <TextView
-            android:id="@+id/widget_header_title"
+        <LinearLayout
+            android:id="@+id/widget_open_app"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/nav_today"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="17sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="@string/cd_sm_logo"
+                android:src="@mipmap/ic_launcher" />
+
+            <TextView
+                android:id="@+id/widget_header_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/nav_today"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/widget_quick_add"
@@ -48,15 +59,31 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Prominent Next Task / Empty / Upcoming card -->
-    <LinearLayout
-        android:id="@+id/widget_hero_card"
+    <!-- Full-height vertically scrollable list of ALL tasks (DO THIS NEXT hero + remaining + upcoming) -->
+    <ListView
+        android:id="@+id/widget_task_list"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="6dp"
+        android:paddingBottom="4dp"
+        android:scrollbars="vertical" />
+
+    <!-- Fallback / Empty / Upcoming-only card (hidden when scrollable list is active) -->
+    <LinearLayout
+        android:id="@+id/widget_status_card"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
         android:background="@drawable/widget_hero_bg"
+        android:gravity="center_vertical"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:padding="12dp"
+        android:visibility="gone">
 
         <TextView
             android:id="@+id/widget_kicker"
@@ -101,31 +128,9 @@
             android:gravity="center"
             android:minHeight="48dp"
             android:paddingHorizontal="16dp"
-            android:text="@string/action_done"
+            android:text="@string/widget_add_task"
             android:textColor="@color/widget_text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
-
-    <!-- Vertically scrollable remaining tasks list (API 31+ RemoteCollectionItems with 100% FLAG_IMMUTABLE actions) -->
-    <ListView
-        android:id="@+id/widget_task_list"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        android:layout_weight="1"
-        android:divider="@android:color/transparent"
-        android:dividerHeight="6dp" />
-
-    <TextView
-        android:id="@+id/widget_open_app"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:gravity="center"
-        android:minHeight="40dp"
-        android:text="@string/widget_open_all"
-        android:textColor="@color/widget_text_secondary"
-        android:textSize="12sp"
-        android:textStyle="bold" />
 </LinearLayout>

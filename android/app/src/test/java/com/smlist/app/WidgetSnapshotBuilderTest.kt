@@ -63,5 +63,7 @@ class WidgetSnapshotBuilderTest {
         assertEquals(listOf("r2"), readySnap.rest.map { it.taskId })
         assertEquals(2, readySnap.totalReadyCount)
         assertEquals(1, readySnap.upcomingCount)
+        assertEquals(listOf("future-1"), readySnap.upcoming.map { it.taskId })
+        assertTrue(readySnap.upcoming.first().isUpcoming)
     }
 }

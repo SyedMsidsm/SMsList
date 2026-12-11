@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.RequiresApi
 import com.smlist.app.MainActivity
 import com.smlist.app.R
 import com.smlist.app.data.db.SmsListDatabase
@@ -97,164 +98,162 @@ object SmsListWidgetUpdater {
         val sizeClass = WidgetSnapshotBuilder.resolveSizeClass(minW, minH, defaultSize)
 
         val views = when (sizeClass) {
-            WidgetSizeClass.COMPACT -> buildCompactViews(context, snapshot)
-            WidgetSizeClass.WIDE -> buildWideViews(context, snapshot)
-            WidgetSizeClass.EXPANDED -> buildExpandedViews(context, snapshot)
+            WidgetSizeClass.COMPACT -> buildScrollableViews(context, R.layout.widget_compact, snapshot, isCompact = true)
+            WidgetSizeClass.WIDE -> buildScrollableViews(context, R.layout.widget_wide, snapshot, isCompact = false)
+            WidgetSizeClass.EXPANDED -> buildScrollableViews(context, R.layout.widget_expanded, snapshot, isCompact = false)
         }
         manager.updateAppWidget(widgetId, views)
     }
 
-    private fun buildCompactViews(context: Context, snapshot: WidgetSnapshot): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_compact)
-        when (snapshot) {
-            is WidgetSnapshot.Ready -> {
-                views.setTextViewText(R.id.widget_kicker, kickerFor(context, snapshot.hero))
-                views.setTextViewText(R.id.widget_title, snapshot.hero.title)
-                views.setTextViewText(R.id.widget_primary_action, context.getString(R.string.action_done))
-                views.setOnClickPendingIntent(R.id.widget_title, openTaskPendingIntent(context, snapshot.hero.taskId))
-                views.setOnClickPendingIntent(
-                    R.id.widget_primary_action,
-                    donePendingIntent(context, snapshot.hero.taskId, snapshot.hero.occurrenceId),
-                )
-            }
-            is WidgetSnapshot.UpcomingOnly -> {
-                views.setTextViewText(R.id.widget_kicker, context.getString(R.string.widget_upcoming_kicker))
-                views.setTextViewText(R.id.widget_title, "${snapshot.title} · ${snapshot.startsText}")
-                views.setTextViewText(R.id.widget_primary_action, context.getString(R.string.widget_add_task))
-                views.setOnClickPendingIntent(R.id.widget_title, openTaskPendingIntent(context, snapshot.taskId))
-                views.setOnClickPendingIntent(R.id.widget_primary_action, quickAddPendingIntent(context))
-            }
-            WidgetSnapshot.Empty -> {
-                views.setTextViewText(R.id.widget_kicker, context.getString(R.string.app_name))
-                views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_empty_title))
-                views.setTextViewText(R.id.widget_primary_action, context.getString(R.string.widget_add_task))
-                views.setOnClickPendingIntent(R.id.widget_title, openAppPendingIntent(context))
-                views.setOnClickPendingIntent(R.id.widget_primary_action, quickAddPendingIntent(context))
-            }
-        }
-        return views
-    }
-
-    private fun buildWideViews(context: Context, snapshot: WidgetSnapshot): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_wide)
-        views.setOnClickPendingIntent(R.id.widget_quick_add, quickAddPendingIntent(context))
-
-        when (snapshot) {
-            is WidgetSnapshot.Ready -> {
-                views.setTextViewText(R.id.widget_kicker, kickerFor(context, snapshot.hero))
-                views.setTextViewText(R.id.widget_title, snapshot.hero.title)
-                views.setTextViewText(R.id.widget_subtitle, snapshot.hero.subtitle)
-                views.setTextViewText(R.id.widget_primary_action, context.getString(R.string.action_done))
-                views.setViewVisibility(R.id.widget_primary_action, View.VISIBLE)
-                views.setOnClickPendingIntent(
-                    R.id.widget_text_container,
-                    openTaskPendingIntent(context, snapshot.hero.taskId),
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_primary_action,
-                    donePendingIntent(context, snapshot.hero.taskId, snapshot.hero.occurrenceId),
-                )
-            }
-            is WidgetSnapshot.UpcomingOnly -> {
-                views.setTextViewText(R.id.widget_kicker, context.getString(R.string.widget_upcoming_kicker))
-                views.setTextViewText(R.id.widget_title, snapshot.title)
-                views.setTextViewText(R.id.widget_subtitle, snapshot.startsText)
-                views.setTextViewText(R.id.widget_primary_action, context.getString(R.string.widget_open_short))
-                views.setViewVisibility(R.id.widget_primary_action, View.VISIBLE)
-                views.setOnClickPendingIntent(
-                    R.id.widget_text_container,
-                    openTaskPendingIntent(context, snapshot.taskId),
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_primary_action,
-                    openTaskPendingIntent(context, snapshot.taskId),
-                )
-            }
-            WidgetSnapshot.Empty -> {
-                views.setTextViewText(R.id.widget_kicker, context.getString(R.string.app_name))
-                views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_empty_title))
-                views.setTextViewText(R.id.widget_subtitle, context.getString(R.string.widget_empty_subtitle))
-                views.setTextViewText(R.id.widget_primary_action, context.getString(R.string.widget_add_task))
-                views.setViewVisibility(R.id.widget_primary_action, View.VISIBLE)
-                views.setOnClickPendingIntent(R.id.widget_text_container, openAppPendingIntent(context))
-                views.setOnClickPendingIntent(R.id.widget_primary_action, quickAddPendingIntent(context))
-            }
-        }
-        return views
-    }
-
-    private fun buildExpandedViews(context: Context, snapshot: WidgetSnapshot): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_expanded)
-        views.setOnClickPendingIntent(R.id.widget_quick_add, quickAddPendingIntent(context))
+    private fun buildScrollableViews(
+        context: Context,
+        layoutRes: Int,
+        snapshot: WidgetSnapshot,
+        isCompact: Boolean,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, layoutRes)
         views.setOnClickPendingIntent(R.id.widget_open_app, openAppPendingIntent(context))
+        views.setOnClickPendingIntent(R.id.widget_quick_add, quickAddPendingIntent(context))
 
         when (snapshot) {
             is WidgetSnapshot.Ready -> {
-                val countLabel = "${snapshot.totalReadyCount} ready"
-                views.setTextViewText(R.id.widget_header_title, "Today · $countLabel")
-                views.setTextViewText(R.id.widget_kicker, kickerFor(context, snapshot.hero))
-                views.setTextViewText(R.id.widget_title, snapshot.hero.title)
-                views.setTextViewText(R.id.widget_subtitle, snapshot.hero.subtitle)
-                views.setTextViewText(R.id.widget_primary_action, context.getString(R.string.action_done))
-                views.setOnClickPendingIntent(
-                    R.id.widget_title,
-                    openTaskPendingIntent(context, snapshot.hero.taskId),
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_primary_action,
-                    donePendingIntent(context, snapshot.hero.taskId, snapshot.hero.occurrenceId),
-                )
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && snapshot.rest.isNotEmpty()) {
-                    views.setViewVisibility(R.id.widget_task_list, View.VISIBLE)
-                    val builder = RemoteViews.RemoteCollectionItems.Builder()
-                    snapshot.rest.forEachIndexed { idx, item ->
-                        val row = RemoteViews(context.packageName, R.layout.widget_list_row)
-                        row.setTextViewText(R.id.widget_row_title, item.title)
-                        row.setTextViewText(R.id.widget_row_subtitle, item.subtitle)
-                        row.setOnClickResponse(
-                            R.id.widget_row_text_area,
-                            RemoteViews.RemoteResponse.fromPendingIntent(
-                                openTaskPendingIntent(context, item.taskId),
-                            ),
-                        )
-                        row.setOnClickResponse(
-                            R.id.widget_row_done,
-                            RemoteViews.RemoteResponse.fromPendingIntent(
-                                donePendingIntent(context, item.taskId, item.occurrenceId),
-                            ),
-                        )
-                        builder.addItem(idx.toLong(), row)
-                    }
-                    views.setRemoteAdapter(R.id.widget_task_list, builder.setHasStableIds(true).build())
+                val headerText = if (isCompact) {
+                    "Today (${snapshot.totalReadyCount})"
                 } else {
+                    "Today · ${snapshot.totalReadyCount} ready"
+                }
+                views.setTextViewText(R.id.widget_header_title, headerText)
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    views.setViewVisibility(R.id.widget_status_card, View.GONE)
+                    views.setViewVisibility(R.id.widget_task_list, View.VISIBLE)
+                    val allItems = buildList {
+                        add(snapshot.hero)
+                        addAll(snapshot.rest)
+                        addAll(snapshot.upcoming)
+                    }
+                    views.setRemoteAdapter(
+                        R.id.widget_task_list,
+                        buildCollectionItems(context, allItems, isCompact),
+                    )
+                } else {
+                    // Android 8-11 fallback: show top task card.
                     views.setViewVisibility(R.id.widget_task_list, View.GONE)
+                    views.setViewVisibility(R.id.widget_status_card, View.VISIBLE)
+                    views.setTextViewText(R.id.widget_kicker, kickerFor(context, snapshot.hero))
+                    views.setTextViewText(R.id.widget_title, snapshot.hero.title)
+                    if (!isCompact) {
+                        views.setTextViewText(R.id.widget_subtitle, snapshot.hero.subtitle)
+                    }
+                    views.setTextViewText(R.id.widget_primary_action, context.getString(R.string.action_done))
+                    views.setOnClickPendingIntent(R.id.widget_title, openTaskPendingIntent(context, snapshot.hero.taskId))
+                    views.setOnClickPendingIntent(
+                        R.id.widget_primary_action,
+                        donePendingIntent(context, snapshot.hero.taskId, snapshot.hero.occurrenceId),
+                    )
                 }
             }
 
             is WidgetSnapshot.UpcomingOnly -> {
                 views.setTextViewText(R.id.widget_header_title, context.getString(R.string.nav_today))
-                views.setTextViewText(R.id.widget_kicker, context.getString(R.string.widget_upcoming_kicker))
-                views.setTextViewText(R.id.widget_title, snapshot.title)
-                views.setTextViewText(R.id.widget_subtitle, snapshot.startsText)
-                views.setTextViewText(R.id.widget_primary_action, context.getString(R.string.widget_add_task))
-                views.setOnClickPendingIntent(R.id.widget_title, openTaskPendingIntent(context, snapshot.taskId))
-                views.setOnClickPendingIntent(R.id.widget_primary_action, quickAddPendingIntent(context))
                 views.setViewVisibility(R.id.widget_task_list, View.GONE)
+                views.setViewVisibility(R.id.widget_status_card, View.VISIBLE)
+                views.setTextViewText(R.id.widget_kicker, context.getString(R.string.widget_upcoming_kicker))
+                views.setTextViewText(
+                    R.id.widget_title,
+                    if (isCompact) "${snapshot.title} · ${snapshot.startsText}" else snapshot.title,
+                )
+                if (!isCompact) {
+                    views.setTextViewText(R.id.widget_subtitle, snapshot.startsText)
+                }
+                views.setTextViewText(R.id.widget_primary_action, context.getString(R.string.widget_open_short))
+                views.setOnClickPendingIntent(R.id.widget_title, openTaskPendingIntent(context, snapshot.taskId))
+                views.setOnClickPendingIntent(R.id.widget_primary_action, openTaskPendingIntent(context, snapshot.taskId))
             }
 
             WidgetSnapshot.Empty -> {
                 views.setTextViewText(R.id.widget_header_title, context.getString(R.string.nav_today))
+                views.setViewVisibility(R.id.widget_task_list, View.GONE)
+                views.setViewVisibility(R.id.widget_status_card, View.VISIBLE)
                 views.setTextViewText(R.id.widget_kicker, context.getString(R.string.app_name))
                 views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_empty_title))
-                views.setTextViewText(R.id.widget_subtitle, context.getString(R.string.widget_empty_subtitle))
+                if (!isCompact) {
+                    views.setTextViewText(R.id.widget_subtitle, context.getString(R.string.widget_empty_subtitle))
+                }
                 views.setTextViewText(R.id.widget_primary_action, context.getString(R.string.widget_add_task))
                 views.setOnClickPendingIntent(R.id.widget_title, openAppPendingIntent(context))
                 views.setOnClickPendingIntent(R.id.widget_primary_action, quickAddPendingIntent(context))
-                views.setViewVisibility(R.id.widget_task_list, View.GONE)
             }
         }
         return views
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun buildCollectionItems(
+        context: Context,
+        items: List<WidgetTaskItem>,
+        isCompact: Boolean,
+    ): RemoteViews.RemoteCollectionItems {
+        val builder = RemoteViews.RemoteCollectionItems.Builder()
+        items.forEachIndexed { idx, item ->
+            val row = if (isCompact) {
+                RemoteViews(context.packageName, R.layout.widget_compact_row).apply {
+                    val kickerText = when {
+                        idx == 0 -> kickerFor(context, item)
+                        item.isUpcoming -> context.getString(R.string.widget_upcoming_kicker)
+                        item.isOverdue -> "OVERDUE"
+                        else -> ""
+                    }
+                    setTextViewText(R.id.widget_row_kicker, kickerText)
+                    setViewVisibility(
+                        R.id.widget_row_kicker,
+                        if (kickerText.isNotEmpty()) View.VISIBLE else View.GONE,
+                    )
+                    setTextViewText(R.id.widget_row_title, item.title)
+                }
+            } else if (idx == 0) {
+                RemoteViews(context.packageName, R.layout.widget_hero_row).apply {
+                    setTextViewText(R.id.widget_row_kicker, kickerFor(context, item))
+                    setTextViewText(R.id.widget_row_title, item.title)
+                    setTextViewText(R.id.widget_row_subtitle, item.subtitle)
+                }
+            } else {
+                RemoteViews(context.packageName, R.layout.widget_list_row).apply {
+                    setTextViewText(R.id.widget_row_title, item.title)
+                    setTextViewText(R.id.widget_row_subtitle, item.subtitle)
+                }
+            }
+
+            row.setOnClickResponse(
+                R.id.widget_row_text_area,
+                RemoteViews.RemoteResponse.fromPendingIntent(
+                    openTaskPendingIntent(context, item.taskId),
+                ),
+            )
+            if (item.isUpcoming) {
+                row.setTextViewText(R.id.widget_row_done, context.getString(R.string.widget_open_short))
+                row.setOnClickResponse(
+                    R.id.widget_row_done,
+                    RemoteViews.RemoteResponse.fromPendingIntent(
+                        openTaskPendingIntent(context, item.taskId),
+                    ),
+                )
+            } else {
+                row.setTextViewText(R.id.widget_row_done, context.getString(R.string.action_done))
+                row.setOnClickResponse(
+                    R.id.widget_row_done,
+                    RemoteViews.RemoteResponse.fromPendingIntent(
+                        donePendingIntent(context, item.taskId, item.occurrenceId),
+                    ),
+                )
+            }
+
+            builder.addItem(idx.toLong(), row)
+        }
+        return builder
+            .setHasStableIds(false)
+            .setViewTypeCount(if (isCompact) 1 else 2)
+            .build()
     }
 
     private fun kickerFor(context: Context, item: WidgetTaskItem): String = when {
