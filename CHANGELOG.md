@@ -4,6 +4,14 @@ All work is grouped in the blocks it was done in. Each block was checked by the 
 
 ## 6 December 2026
 
+### Android Block 2 — Capture, list, details, editor
+
+- Replaced the temporary Block 1 debug screen with the full monochrome **All Tasks** list, **Quick Capture** bottom sheet (`+` FAB, title-only save or "More details"), **Task Details**, and full **Task Editor** (title, notes, category with inline new-category creation, High/Medium/Low importance, optional duration estimate, separate local start date/time and deadline date/optional time).
+- Added pure-Kotlin schedule validation (`TaskScheduleValidator`): rejects blank titles, non-positive estimates, and deadlines earlier than or equal to start time (or date-only deadlines before start date) with a clear monochrome error callout.
+- Added Security S6 safe-link filtering (`SafeLinkParser`): only `http`, `https`, `mailto`, and `tel` links in notes are tappable via `ACTION_VIEW`; `javascript:`, `intent:`, `file:`, `content:`, `data:`, and other schemes stay plain text. No `WebView`.
+- Added unit tests (`TaskScheduleValidatorTest`, `SafeLinkParserTest`) covering all validation and link-filtering rules.
+- Bumped `versionCode = 3` (`0.3.0-block2`), passed S1/S2/S9 manifest checks and R8 release build, and upgraded the installed APK in place on the Galaxy S24 Ultra.
+
 ### Android Block 1 — Local Room database
 
 - Added Room (`2.7.1`) + KSP (`2.1.20-2.0.1`) with 5 tables and stable UUID primary keys: `tasks`, `categories`, `recurring_series`, `task_occurrences`, and `reminders`.
