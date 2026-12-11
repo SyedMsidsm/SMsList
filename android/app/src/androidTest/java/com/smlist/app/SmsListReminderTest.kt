@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.smlist.app.data.db.RecurringSeriesEntity
 import com.smlist.app.data.db.ReminderEntity
 import com.smlist.app.data.db.SmsListDatabase
 import com.smlist.app.data.db.TaskEntity
@@ -12,6 +13,7 @@ import com.smlist.app.data.db.TaskOccurrenceEntity
 import com.smlist.app.data.db.newStableId
 import com.smlist.app.data.model.ReminderAnchorType
 import com.smlist.app.data.model.ReminderDeliveryState
+import com.smlist.app.data.model.RepeatRuleType
 import com.smlist.app.data.prefs.ReminderSettings
 import com.smlist.app.reminders.ReminderAlarmScheduler
 import com.smlist.app.reminders.ReminderNotificationHelper
@@ -19,6 +21,7 @@ import com.smlist.app.reminders.ScheduledPrecision
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -219,6 +222,119 @@ class SmsListReminderTest {
             automation.executeShellCommand("dumpsys battery reset").close()
             ReminderAlarmScheduler.cancel(context, remId, occId)
             db.taskDao().hardDelete(taskId)
+        }
+    }
+
+    @Test
+    fun undoRestoresOnlyFutureRemindersAndNeverReplaysDeliveredOnes() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = SmsListDatabase.getInstance(context)
+        val nowMs = System.currentTimeMillis()
+
+        val taskId = newStableId()
+        val occId = newStableId()
+        val deliveredRemId = newStableId()
+        val futureRemId = newStableId()
+
+        try {
+            db.taskDao().insert(
+                TaskEntity(id = taskId, title = "Undo reminder test", createdAtEpochMs = nowMs, updatedAtEpochMs = nowMs),
+            )
+            db.occurrenceDao().insert(
+                TaskOccurrenceEntity(
+                    id = occId,
+                    taskId = taskId,
+                    occurrenceDateIso = "2026-12-12",
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs,
+                ),
+            )
+            db.reminderDao().insert(
+                ReminderEntity(
+                    id = deliveredRemId,
+                    occurrenceId = occId,
+                    anchorType = ReminderAnchorType.CUSTOM,
+                    triggerAtEpochMs = nowMs - 60_000L,
+                    deliveryState = ReminderDeliveryState.DELIVERED,
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs,
+                ),
+            )
+            db.reminderDao().insert(
+                ReminderEntity(
+                    id = futureRemId,
+                    occurrenceId = occId,
+                    anchorType = ReminderAnchorType.CUSTOM,
+                    triggerAtEpochMs = nowMs + 600_000L,
+                    deliveryState = ReminderDeliveryState.PENDING,
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs,
+                ),
+            )
+
+            val cancelledIds = ReminderAlarmScheduler.cancelAllForOccurrence(context, db, occId, nowMs)
+            assertEquals(listOf(futureRemId), cancelledIds)
+            assertEquals(ReminderDeliveryState.CANCELLED, db.reminderDao().getById(futureRemId)?.deliveryState)
+
+            // Undo restores future reminder to PENDING while leaving delivered reminder DELIVERED.
+            ReminderAlarmScheduler.restoreFutureRemindersByIds(context, db, cancelledIds, nowMs + 1000L)
+            assertEquals(ReminderDeliveryState.PENDING, db.reminderDao().getById(futureRemId)?.deliveryState)
+            assertEquals(ReminderDeliveryState.DELIVERED, db.reminderDao().getById(deliveredRemId)?.deliveryState)
+        } finally {
+            ReminderAlarmScheduler.cancel(context, futureRemId, occId)
+            db.taskDao().hardDelete(taskId)
+        }
+    }
+
+    @Test
+    fun twoStepDeleteCrashRecoveryPurgesSoftDeletedTaskAndOrphanedSeries() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = SmsListDatabase.getInstance(context)
+        val nowMs = System.currentTimeMillis()
+
+        val seriesId = newStableId()
+        val taskId = newStableId()
+        val occId = newStableId()
+
+        try {
+            db.recurringSeriesDao().insert(
+                RecurringSeriesEntity(
+                    id = seriesId,
+                    ruleType = RepeatRuleType.DAILY,
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs,
+                ),
+            )
+            db.taskDao().insert(
+                TaskEntity(
+                    id = taskId,
+                    title = "Killed during undo",
+                    seriesId = seriesId,
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs,
+                ),
+            )
+            db.occurrenceDao().insert(
+                TaskOccurrenceEntity(
+                    id = occId,
+                    taskId = taskId,
+                    seriesId = seriesId,
+                    occurrenceDateIso = "2026-12-11",
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs,
+                ),
+            )
+
+            // Step 1 of two-step delete: mark soft-deleted, then simulate process death & next cold start.
+            db.taskDao().markDeleted(taskId, nowMs, nowMs)
+            ReminderAlarmScheduler.purgePendingDeletedOnLaunch(context, db)
+
+            assertNull("Soft-deleted task must be completely erased on next launch", db.taskDao().getById(taskId))
+            assertNull("Cascaded occurrence must be erased", db.occurrenceDao().getById(occId))
+            assertNull("Orphaned series must be cleaned up", db.recurringSeriesDao().getById(seriesId))
+        } finally {
+            db.taskDao().hardDelete(taskId)
+            db.recurringSeriesDao().deleteById(seriesId)
         }
     }
 }

@@ -26,6 +26,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +66,7 @@ import com.smlist.app.data.db.newStableId
 import com.smlist.app.data.model.ReminderDeliveryState
 import com.smlist.app.data.prefs.ReminderPreferences
 import com.smlist.app.data.prefs.ReminderSettings
+import com.smlist.app.domain.CompletedEntry
 import com.smlist.app.domain.RecurrenceEngine
 import com.smlist.app.domain.ReminderPlanResult
 import com.smlist.app.domain.ReminderPlanner
@@ -68,6 +75,7 @@ import com.smlist.app.reminders.ReminderNotificationHelper
 import com.smlist.app.ui.calendar.CalendarScreen
 import com.smlist.app.ui.categories.CategoriesScreen
 import com.smlist.app.ui.logo.SmOpeningScreen
+import com.smlist.app.ui.progress.ProgressScreen
 import com.smlist.app.ui.reminders.ReminderSetupScreen
 import com.smlist.app.ui.tasks.AllTasksScreen
 import com.smlist.app.ui.tasks.QuickCaptureSheet
@@ -87,6 +95,7 @@ private enum class MainTab {
     TODAY,
     TASKS,
     CALENDAR,
+    PROGRESS,
 }
 
 private enum class OverlayScreen {
@@ -116,7 +125,8 @@ class MainActivity : ComponentActivity() {
             deepLinkTaskId.value = it
         }
 
-        val shouldPlayOpening = savedInstanceState == null && !hasPlayedOpeningThisLaunch && deepLinkTaskId.value == null
+        val isColdStart = savedInstanceState == null && !hasPlayedOpeningThisLaunch
+        val shouldPlayOpening = isColdStart && deepLinkTaskId.value == null
         hasPlayedOpeningThisLaunch = true
         val db = SmsListDatabase.getInstance(applicationContext)
 
@@ -130,6 +140,7 @@ class MainActivity : ComponentActivity() {
                 var editorReturnToDetails by rememberSaveable { mutableStateOf(false) }
                 var showQuickCapture by rememberSaveable { mutableStateOf(false) }
                 var rescheduleTarget by remember { mutableStateOf<RescheduleTarget?>(null) }
+                val snackbarHostState = remember { SnackbarHostState() }
 
                 val pendingDeepLink by deepLinkTaskId
                 LaunchedEffect(pendingDeepLink) {
@@ -138,6 +149,13 @@ class MainActivity : ComponentActivity() {
                         overlayName = OverlayScreen.DETAILS.name
                         showOpening = false
                         deepLinkTaskId.value = null
+                    }
+                }
+
+                // Block 7 two-step delete crash recovery: finish erasing any pending soft-deleted rows on cold launch.
+                LaunchedEffect(Unit) {
+                    if (isColdStart) {
+                        ReminderAlarmScheduler.purgePendingDeletedOnLaunch(applicationContext, db)
                     }
                 }
 
@@ -184,6 +202,7 @@ class MainActivity : ComponentActivity() {
                 val categoriesById = remember(categories) { categories.associateBy { it.id } }
                 val seriesById = remember(seriesList) { seriesList.associateBy { it.id } }
                 val remindersByOccurrence = remember(allReminders) { allReminders.groupBy { it.occurrenceId } }
+                val undoLabel = stringResource(R.string.action_undo)
 
                 // Materialize missing recurring occurrences whenever tasks, series, or the local date changes.
                 LaunchedEffect(tasks, seriesList, now.toLocalDate()) {
@@ -208,26 +227,148 @@ class MainActivity : ComponentActivity() {
                         }
                 }
 
-                fun completeItem(taskId: String, occurrenceId: String?) {
+                fun completeItemWithUndo(taskId: String, occurrenceId: String?) {
                     scope.launch {
+                        val task = db.taskDao().getById(taskId) ?: return@launch
                         val nowMs = System.currentTimeMillis()
+                        val wasPinned = task.isPinned
+                        val cancelledReminderIds = mutableListOf<String>()
+
                         if (occurrenceId != null) {
-                            db.occurrenceDao().markCompleted(
-                                id = occurrenceId,
-                                completedAtEpochMs = nowMs,
-                                updatedAtEpochMs = nowMs,
+                            val occ = db.occurrenceDao().getById(occurrenceId) ?: return@launch
+                            if (occ.completedAtEpochMs != null) return@launch
+                            db.occurrenceDao().markCompleted(occurrenceId, nowMs, nowMs)
+                            cancelledReminderIds += ReminderAlarmScheduler.cancelAllForOccurrence(
+                                applicationContext,
+                                db,
+                                occurrenceId,
+                                nowMs,
                             )
-                            ReminderAlarmScheduler.cancelAllForOccurrence(applicationContext, db, occurrenceId, nowMs)
                         } else {
-                            db.taskDao().markCompleted(
-                                id = taskId,
-                                completedAtEpochMs = nowMs,
-                                updatedAtEpochMs = nowMs,
-                            )
+                            if (task.completedAtEpochMs != null) return@launch
+                            db.taskDao().markCompleted(taskId, nowMs, nowMs)
                             db.occurrenceDao().getPrimarySingleOccurrence(taskId)?.let { singleOcc ->
                                 db.occurrenceDao().markCompleted(singleOcc.id, nowMs, nowMs)
-                                ReminderAlarmScheduler.cancelAllForOccurrence(applicationContext, db, singleOcc.id, nowMs)
+                                cancelledReminderIds += ReminderAlarmScheduler.cancelAllForOccurrence(
+                                    applicationContext,
+                                    db,
+                                    singleOcc.id,
+                                    nowMs,
+                                )
                             }
+                        }
+
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val result = snackbarHostState.showSnackbar(
+                            message = "Completed \"${task.title}\"",
+                            actionLabel = undoLabel,
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            val restoreNow = System.currentTimeMillis()
+                            if (occurrenceId != null) {
+                                db.occurrenceDao().markCompleted(occurrenceId, null, restoreNow)
+                            } else {
+                                db.taskDao().restoreCompletionState(taskId, null, wasPinned, restoreNow)
+                                db.occurrenceDao().getPrimarySingleOccurrence(taskId)?.let { singleOcc ->
+                                    db.occurrenceDao().markCompleted(singleOcc.id, null, restoreNow)
+                                }
+                            }
+                            // SPEC.md: Restore future reminders only, never replay already-delivered sounds.
+                            ReminderAlarmScheduler.restoreFutureRemindersByIds(
+                                context = applicationContext,
+                                db = db,
+                                reminderIds = cancelledReminderIds,
+                                nowMs = restoreNow,
+                            )
+                        }
+                    }
+                }
+
+                fun reopenCompletedEntry(entry: CompletedEntry) {
+                    scope.launch {
+                        val nowMs = System.currentTimeMillis()
+                        if (entry.occurrenceId != null) {
+                            db.occurrenceDao().markCompleted(entry.occurrenceId, null, nowMs)
+                        } else {
+                            db.taskDao().restoreCompletionState(entry.taskId, null, false, nowMs)
+                            db.occurrenceDao().getPrimarySingleOccurrence(entry.taskId)?.let { singleOcc ->
+                                db.occurrenceDao().markCompleted(singleOcc.id, null, nowMs)
+                            }
+                        }
+                    }
+                }
+
+                // Two-step crash-safe delete: step 1 soft-deletes & cancels alarms immediately;
+                // step 2 hard-erases after the Undo window ends (or on next cold launch if process dies).
+                fun deleteTaskWithUndo(taskId: String) {
+                    scope.launch {
+                        val task = db.taskDao().getById(taskId) ?: return@launch
+                        val nowMs = System.currentTimeMillis()
+                        val wasPinned = task.isPinned
+                        val cancelledReminderIds = mutableListOf<String>()
+
+                        db.taskDao().markDeleted(taskId, nowMs, nowMs)
+                        db.occurrenceDao().getForTask(taskId).forEach { occ ->
+                            cancelledReminderIds += ReminderAlarmScheduler.cancelAllForOccurrence(
+                                applicationContext,
+                                db,
+                                occ.id,
+                                nowMs,
+                            )
+                        }
+
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val result = snackbarHostState.showSnackbar(
+                            message = "Deleted \"${task.title}\"",
+                            actionLabel = undoLabel,
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            val restoreNow = System.currentTimeMillis()
+                            db.taskDao().markDeleted(taskId, null, restoreNow)
+                            if (wasPinned) {
+                                db.taskDao().pinExclusively(taskId, restoreNow)
+                            }
+                            ReminderAlarmScheduler.restoreFutureRemindersByIds(
+                                context = applicationContext,
+                                db = db,
+                                reminderIds = cancelledReminderIds,
+                                nowMs = restoreNow,
+                            )
+                        } else {
+                            db.taskDao().hardDelete(taskId)
+                            db.recurringSeriesDao().deleteOrphanedSeries()
+                        }
+                    }
+                }
+
+                fun deleteOccurrenceWithUndo(occId: String, title: String) {
+                    scope.launch {
+                        val nowMs = System.currentTimeMillis()
+                        val cancelledReminderIds = ReminderAlarmScheduler.cancelAllForOccurrence(
+                            applicationContext,
+                            db,
+                            occId,
+                            nowMs,
+                        )
+                        db.occurrenceDao().markDeleted(occId, nowMs, nowMs)
+
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val result = snackbarHostState.showSnackbar(
+                            message = "Deleted occurrence of \"$title\"",
+                            actionLabel = undoLabel,
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            val restoreNow = System.currentTimeMillis()
+                            db.occurrenceDao().markDeleted(occId, null, restoreNow)
+                            ReminderAlarmScheduler.restoreFutureRemindersByIds(
+                                context = applicationContext,
+                                db = db,
+                                reminderIds = cancelledReminderIds,
+                                nowMs = restoreNow,
+                            )
                         }
                     }
                 }
@@ -271,16 +412,18 @@ class MainActivity : ComponentActivity() {
                                         .safeDrawingPadding(),
                                     containerColor = MaterialTheme.colorScheme.background,
                                     floatingActionButton = {
-                                        FloatingActionButton(
-                                            onClick = { showQuickCapture = true },
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                                            shape = RoundedCornerShape(16.dp),
-                                            modifier = Modifier
-                                                .size(56.dp)
-                                                .semantics { contentDescription = addTaskLabel },
-                                        ) {
-                                            Text(text = "+", fontSize = 28.sp)
+                                        if (activeTab != MainTab.PROGRESS) {
+                                            FloatingActionButton(
+                                                onClick = { showQuickCapture = true },
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                shape = RoundedCornerShape(16.dp),
+                                                modifier = Modifier
+                                                    .size(56.dp)
+                                                    .semantics { contentDescription = addTaskLabel },
+                                            ) {
+                                                Text(text = "+", fontSize = 28.sp)
+                                            }
                                         }
                                     },
                                     bottomBar = {
@@ -324,18 +467,12 @@ class MainActivity : ComponentActivity() {
                                                             )
                                                         }
                                                     },
-                                                    onCompleteItem = { tId, occId -> completeItem(tId, occId) },
+                                                    onCompleteItem = { tId, occId -> completeItemWithUndo(tId, occId) },
                                                     onDeleteOccurrence = { occId ->
-                                                        scope.launch {
-                                                            val nowMs = System.currentTimeMillis()
-                                                            ReminderAlarmScheduler.cancelAllForOccurrence(
-                                                                applicationContext,
-                                                                db,
-                                                                occId,
-                                                                nowMs,
-                                                            )
-                                                            db.occurrenceDao().markDeleted(occId, nowMs, nowMs)
-                                                        }
+                                                        val occ = occurrences.find { it.id == occId }
+                                                        val title = occ?.let { o -> tasks.find { it.id == o.taskId }?.title }
+                                                            ?: "task"
+                                                        deleteOccurrenceWithUndo(occId, title)
                                                     },
                                                     onRescheduleRequest = { target -> rescheduleTarget = target },
                                                     onOpenRemindersSetup = {
@@ -369,7 +506,17 @@ class MainActivity : ComponentActivity() {
                                                         selectedTaskId = taskId
                                                         overlayName = OverlayScreen.DETAILS.name
                                                     },
-                                                    onCompleteItem = { tId, occId -> completeItem(tId, occId) },
+                                                    onCompleteItem = { tId, occId -> completeItemWithUndo(tId, occId) },
+                                                )
+                                            }
+
+                                            MainTab.PROGRESS -> {
+                                                ProgressScreen(
+                                                    tasks = tasks,
+                                                    occurrences = occurrences,
+                                                    categoriesById = categoriesById,
+                                                    today = now.toLocalDate(),
+                                                    onReopen = { entry -> reopenCompletedEntry(entry) },
                                                 )
                                             }
                                         }
@@ -424,40 +571,17 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onDeleteOccurrence = { occId ->
+                                        val title = task?.title ?: "task"
                                         selectedTaskId = null
                                         overlayName = OverlayScreen.NONE.name
-                                        scope.launch {
-                                            val nowMs = System.currentTimeMillis()
-                                            ReminderAlarmScheduler.cancelAllForOccurrence(
-                                                applicationContext,
-                                                db,
-                                                occId,
-                                                nowMs,
-                                            )
-                                            db.occurrenceDao().markDeleted(occId, nowMs, nowMs)
-                                        }
+                                        deleteOccurrenceWithUndo(occId, title)
                                     },
                                     onDelete = {
                                         val idToDelete = selectedTaskId
-                                        val seriesToDelete = task?.seriesId
                                         selectedTaskId = null
                                         overlayName = OverlayScreen.NONE.name
-                                        scope.launch {
-                                            val nowMs = System.currentTimeMillis()
-                                            if (idToDelete != null) {
-                                                occurrences.filter { it.taskId == idToDelete }.forEach { occ ->
-                                                    ReminderAlarmScheduler.cancelAllForOccurrence(
-                                                        applicationContext,
-                                                        db,
-                                                        occ.id,
-                                                        nowMs,
-                                                    )
-                                                }
-                                                db.taskDao().hardDelete(idToDelete)
-                                            }
-                                            if (seriesToDelete != null) {
-                                                db.recurringSeriesDao().deleteById(seriesToDelete)
-                                            }
+                                        if (idToDelete != null) {
+                                            deleteTaskWithUndo(idToDelete)
                                         }
                                     },
                                 )
@@ -645,7 +769,6 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
 
-                                            // Replace obsolete reminders for this occurrence and schedule new ones.
                                             if (targetOcc != null) {
                                                 val oldReminders = db.reminderDao().getForOccurrence(targetOcc.id)
                                                 oldReminders.forEach { old ->
@@ -795,6 +918,23 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                         }
+
+                        // Monochrome Undo snackbar overlaid above bottom navigation so it survives screen changes.
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .safeDrawingPadding()
+                                .padding(horizontal = 16.dp, vertical = 80.dp),
+                        ) { data ->
+                            Snackbar(
+                                snackbarData = data,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                actionColor = MaterialTheme.colorScheme.onPrimary,
+                                shape = RoundedCornerShape(14.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -818,8 +958,8 @@ private fun MonochromeBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 NavTabButton(
                     label = stringResource(R.string.nav_today),
@@ -839,6 +979,12 @@ private fun MonochromeBottomBar(
                     onClick = { onSelectTab(MainTab.CALENDAR) },
                     modifier = Modifier.weight(1f),
                 )
+                NavTabButton(
+                    label = stringResource(R.string.nav_progress),
+                    selected = activeTab == MainTab.PROGRESS,
+                    onClick = { onSelectTab(MainTab.PROGRESS) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -855,6 +1001,7 @@ private fun NavTabButton(
         Button(
             onClick = onClick,
             shape = RoundedCornerShape(12.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 10.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -863,12 +1010,13 @@ private fun NavTabButton(
                 .heightIn(min = 48.dp)
                 .semantics { this.selected = true },
         ) {
-            Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     } else {
         OutlinedButton(
             onClick = onClick,
             shape = RoundedCornerShape(12.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 10.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = modifier
                 .heightIn(min = 48.dp)
@@ -877,7 +1025,8 @@ private fun NavTabButton(
             Text(
                 text = label,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
+                maxLines = 1,
             )
         }
     }

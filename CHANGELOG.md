@@ -4,6 +4,15 @@ All work is grouped in the blocks it was done in. Each block was checked by the 
 
 ## 11 December 2026
 
+### Android Block 7 — Completion, Undo, history, and weekly progress
+
+- Added immediate monochrome **Undo** snackbar on completion and deletion:
+  - Completing a task or occurrence cancels pending reminders; tapping **Undo** restores the prior task/pin state and re-schedules only still-future reminders without replaying already-delivered sounds.
+  - Two-step crash-safe deletion: marks `deletedAtEpochMs` and cancels alarms immediately, hard-erases the task and orphaned series once the Undo window ends, and finishes erasing any pending soft-deleted rows on cold launch (`purgePendingDeletedOnLaunch`) if the process died during Undo.
+- Added pure-Kotlin `ProgressCalculator` counting each occurrence strictly once on its actual completion date (deduplicating single tasks even when a primary occurrence row also holds a completion timestamp; never reporting estimated duration as measured work time).
+- Added the 4th main tab **Progress** (**Today** | **Tasks** | **Calendar** | **Progress**) with a monochrome Mon–Sun weekly bar chart and **Completed history** with **Reopen** (immediately correcting counts).
+- Added 3 unit tests (`ProgressCalculatorTest`), 2 instrumented Undo & crash-purge tests (`SmsListReminderTest`), and 1 Compose UI test (`SmsListUiTest`) — 43/43 unit tests and 13/13 instrumented tests passing; bumped `versionCode = 8` (`0.8.0-block7`).
+
 ### Android Blocks 5 & 6 — Reminders, notifications, sound, quiet hours, and reliability
 
 - Decisions applied: **D4** `AlarmManager.setAlarmClock()` with approximate fallback + visible label when exact-alarm access is denied; **D6 / S5** lock-screen privacy enabled by default (`VISIBILITY_PRIVATE` showing `"Task reminder"` until unlocked).

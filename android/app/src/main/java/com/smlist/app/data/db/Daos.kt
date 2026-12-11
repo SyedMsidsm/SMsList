@@ -39,6 +39,25 @@ interface TaskDao {
     )
     suspend fun markCompleted(id: String, completedAtEpochMs: Long?, updatedAtEpochMs: Long)
 
+    @Query(
+        "UPDATE tasks SET completedAtEpochMs = :completedAtEpochMs, isPinned = :isPinned, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :id",
+    )
+    suspend fun restoreCompletionState(
+        id: String,
+        completedAtEpochMs: Long?,
+        isPinned: Boolean,
+        updatedAtEpochMs: Long,
+    )
+
+    @Query("UPDATE tasks SET deletedAtEpochMs = :deletedAtEpochMs, isPinned = 0, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :id")
+    suspend fun markDeleted(id: String, deletedAtEpochMs: Long?, updatedAtEpochMs: Long)
+
+    @Query("SELECT * FROM tasks WHERE deletedAtEpochMs IS NOT NULL")
+    suspend fun getPendingDeleted(): List<TaskEntity>
+
+    @Query("DELETE FROM tasks WHERE deletedAtEpochMs IS NOT NULL")
+    suspend fun purgePendingDeleted()
+
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun hardDelete(id: String)
 }
@@ -71,6 +90,9 @@ interface RecurringSeriesDao {
 
     @Query("DELETE FROM recurring_series WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM recurring_series WHERE id NOT IN (SELECT DISTINCT seriesId FROM tasks WHERE seriesId IS NOT NULL)")
+    suspend fun deleteOrphanedSeries()
 }
 
 @Dao
@@ -80,6 +102,9 @@ interface OccurrenceDao {
 
     @Query("SELECT * FROM task_occurrences WHERE taskId = :taskId AND deletedAtEpochMs IS NULL ORDER BY occurrenceDateIso ASC")
     fun observeForTask(taskId: String): Flow<List<TaskOccurrenceEntity>>
+
+    @Query("SELECT * FROM task_occurrences WHERE taskId = :taskId ORDER BY occurrenceDateIso ASC")
+    suspend fun getForTask(taskId: String): List<TaskOccurrenceEntity>
 
     @Query("SELECT * FROM task_occurrences WHERE seriesId = :seriesId ORDER BY occurrenceDateIso ASC")
     suspend fun getAllForSeries(seriesId: String): List<TaskOccurrenceEntity>
