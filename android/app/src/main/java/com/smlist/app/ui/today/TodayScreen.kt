@@ -75,6 +75,7 @@ fun TodayScreen(
     onCompleteItem: (taskId: String, occurrenceId: String?) -> Unit,
     onDeleteOccurrence: (occurrenceId: String) -> Unit = {},
     onRescheduleRequest: (RescheduleTarget) -> Unit,
+    onOpenRemindersSetup: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var pendingDeleteOccurrence by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -95,21 +96,39 @@ fun TodayScreen(
         contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
     ) {
         item(key = "header") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SmMarkTile(size = 36.dp)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SmMarkTile(size = 36.dp)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = dateHeader,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                        Text(
+                            text = stringResource(R.string.nav_today),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontSize = 28.sp,
+                            lineHeight = 34.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = onOpenRemindersSetup,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Text(
-                        text = dateHeader,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
-                    )
-                    Text(
-                        text = stringResource(R.string.nav_today),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 28.sp,
-                        lineHeight = 34.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        text = stringResource(R.string.action_reminders_setup),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 14.sp,
                     )
                 }
             }
