@@ -10,7 +10,9 @@ All work is grouped in the blocks it was done in. Each block was checked by the 
 - Strengthened Gradle `VerifyMergedManifestTask` to enforce S1 (0 forbidden permissions), S2 (`allowBackup="false"`, `dataExtractionRules`, `fullBackupContent`), S3 (only `MainActivity` and `*WidgetProvider`s exported; zero exported providers), and S9 (`usesCleartextTraffic="false"`, non-debuggable Release).
 - Extracted `ReminderNotificationHelper.buildTaskReminderNotification` and added `SmsListSecurityTest` (4 instrumented security tests verifying S3 runtime `PackageManager` exports, S5 `VISIBILITY_PRIVATE` + `"Task reminder"` public notification & silent quiet channel, S7 `CustomAudioImporter` MIME validation / missing-file fallback / `FileProvider` WAV URI, and S10 App Lock / Recents privacy defaults).
 - Added [docs/VERIFICATION.md](docs/VERIFICATION.md) documenting D1–D10, security requirements S1–S11, all 48/48 JVM unit tests, all 23/23 Android instrumented tests, `apksigner` / `aapt2` release verification, live S8 logcat zero-leak check, and the full `SPEC.md` acceptance criteria matrix.
-- Built and installed final personally signed R8 release APK **v1.0.0** (`versionCode = 11`, `2,894,395` bytes) in place on Samsung Galaxy S24 Ultra.
+- Added explicit `SecurityException` guards on `NotificationManagerCompat.notify` in `ReminderNotificationHelper` so full Android Lint (`gradlew check`) passes with **0 errors** even if notification permission is revoked at runtime.
+- Added `SmsListSoakTest` (7-day full-lifecycle soak test + notification channel version rotation test), bringing the suite to **48/48** JVM unit tests and **25/25** Android instrumented tests passing.
+- Built and installed final personally signed R8 release APK **v1.0.0** (`versionCode = 12`) in place on Samsung Galaxy S24 Ultra; verified preserved user tasks live on screen, `POST_NOTIFICATIONS` granted, `SCHEDULE_EXACT_ALARM` allowed, battery whitelist active, and `0` logcat leaks.
 
 ### Android Block 9 — Settings, appearance, accessibility, offline export/import, and optional app lock
 

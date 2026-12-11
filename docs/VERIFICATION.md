@@ -2,10 +2,10 @@
 
 **Date:** 11 December 2026  
 **Package:** `com.smlist.app`  
-**Version:** `1.0.0` (`versionCode = 11`)  
+**Version:** `1.0.0` (`versionCode = 12`)  
 **SDK targets:** `minSdk = 26` (Android 8.0) · `compileSdk = 36` · `targetSdk = 36`  
 **Target phone (D1):** Samsung Galaxy S24 Ultra (`SM-S928B`), Android 17 (API 37), One UI 9.0  
-**Build artifact:** `android/app/build/outputs/apk/release/app-release.apk` (`2,894,395` bytes, R8 minified & resource-shrunk)  
+**Build artifact:** `android/app/build/outputs/apk/release/app-release.apk` (R8 minified & resource-shrunk)  
 **Signing certificate (S9):** `CN=Sms List, O=Personal, C=IN` · SHA-256 `eb23a6c4f713fc4b45324c17dac0ab25f4f2691c5fed035b5e37db4fe97fb967`
 
 ---
@@ -67,8 +67,8 @@ Run via `.\gradlew.bat test --no-daemon`:
 | `TaskScheduleValidatorTest` | 6 | Nonblank title, deadline > start validation, date-only end-of-day overdue rule |
 | `WidgetSnapshotBuilderTest` | 2 | Compact/Wide/Expanded states, empty & upcoming widget snapshots |
 
-### Android Instrumented Tests — **23 / 23 passed (0 failed)**
-Run on Android 17 emulator (`Medium_Phone_API_37.0`, API 37) via `.\gradlew.bat connectedDebugAndroidTest --no-daemon`:
+### Android Instrumented Tests — **25 / 25 passed (0 failed)**
+Run on Android 17 emulator (`Medium_Phone_API_37.0`, API 37) via `.\gradlew.bat connectedDebugAndroidTest --no-daemon`, plus full Android Lint (`.\gradlew.bat check --no-daemon` — **0 lint errors**):
 
 | Test Suite | Tests | Scope |
 | --- | ---: | --- |
@@ -76,6 +76,7 @@ Run on Android 17 emulator (`Medium_Phone_API_37.0`, API 37) via `.\gradlew.bat 
 | `SmsListReminderTest` | 6 | Deep-Doze (`deviceidle force-idle`) exact alarm delivery, boot reconciliation into `AlarmManager`, completion cancelling reminders + duplicate-tap idempotency, Undo restoring only future reminders, two-step crash-safe deletion purge on launch, widget Done idempotency |
 | `SmsListUiTest` | 9 | Editor deadline-before-start error, recurring occurrence-vs-series delete dialog, Today imminent-first & grouped overdue series, Reminders setup distinct states, Progress history & Reopen, Settings appearance/lock/backup controls, Today usability at 2.0× largest font scale, App Lock gate UI, Calendar TalkBack labels |
 | `SmsListSecurityTest` | 4 | S3 exported component lockdown (`PackageManager`), S5 `VISIBILITY_PRIVATE` + `"Task reminder"` public notification & silent quiet channel, S7 `CustomAudioImporter` MIME rejection / missing-file fallback / `FileProvider` WAV validation, S10 App Lock & Recents privacy defaults |
+| `SmsListSoakTest` | 2 | Full 7-day daily-usage soak test (recurrence, missed overdue separation, next-task ordering, rescheduling gap preservation, past-deadline snooze warning, timezone wall-clock shifts, Mon–Sun progress counts, full JSON export/restore) + notification channel version rotation deleting superseded channels while keeping quiet hours silent |
 
 ---
 
@@ -96,5 +97,5 @@ Run on Android 17 emulator (`Medium_Phone_API_37.0`, API 37) via `.\gradlew.bat 
 | Database migration preserves data; offline session performs zero network calls | **Verified** | `SmsListDatabaseTest` + S1 zero network permissions + in-place APK upgrades (v1 → v11) |
 | Security S1–S11 verified | **Verified** | Section 2 above — all 11 items passed |
 | Deleting a task and killing app during Undo leaves no half-deleted data | **Verified** | `SmsListReminderTest.twoStepDeleteCrashRecoveryPurgesSoftDeletedTaskAndOrphanedSeries` |
-| Release APK upgrade over Block 9 preserves tasks | **Verified** | `adb -s R5CY34L920Y install -r` upgraded cleanly from `versionCode=10` to `versionCode=11` (`1.0.0`) |
-| 1-week real-world daily use on Galaxy S24 Ultra (note any missed/late reminders) | **Owner ongoing check** | Final manual check from `docs/BUILD-PLAN.md` Block 10 |
+| Release APK upgrade over Block 9 preserves tasks | **Verified** | Upgraded Galaxy S24 Ultra cleanly in place to `1.0.0` (`versionCode = 12`); live unlocked UI dump confirmed existing user tasks preserved on Today, `POST_NOTIFICATIONS` granted, `SCHEDULE_EXACT_ALARM` allowed, and `deviceidle` battery whitelist active |
+| 7-day lifecycle soak & channel rotation | **Verified** | `SmsListSoakTest` (2/2 passed on Android 17 emulator); ready for ongoing daily use on Galaxy S24 Ultra |

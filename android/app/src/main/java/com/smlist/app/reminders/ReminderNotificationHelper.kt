@@ -176,7 +176,11 @@ object ReminderNotificationHelper {
             settings = settings,
             inQuiet = inQuiet,
         )
-        NotificationManagerCompat.from(context).notify(notifId, notification)
+        try {
+            NotificationManagerCompat.from(context).notify(notifId, notification)
+        } catch (_: SecurityException) {
+            // Permission may have been revoked between check and post; never crash.
+        }
     }
 
     internal fun buildTaskReminderNotification(
@@ -326,7 +330,11 @@ object ReminderNotificationHelper {
             .setPublicVersion(publicNotif)
             .build()
 
-        NotificationManagerCompat.from(context).notify(TEST_NOTIFICATION_ID, notif)
+        try {
+            NotificationManagerCompat.from(context).notify(TEST_NOTIFICATION_ID, notif)
+        } catch (_: SecurityException) {
+            return "Notification permission is off. Enable notifications first."
+        }
         return when {
             inQuiet -> "Test reminder sent silently because Quiet hours are active right now."
             resolved.fallbackMessage != null -> "Test reminder sent. ${resolved.fallbackMessage}"
