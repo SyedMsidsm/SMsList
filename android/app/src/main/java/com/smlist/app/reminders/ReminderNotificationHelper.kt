@@ -167,6 +167,26 @@ object ReminderNotificationHelper {
             startMinutesOfDay = settings.quietStartMinutes,
             endMinutesOfDay = settings.quietEndMinutes,
         )
+        val notifId = notificationIdFor(reminder.id)
+        val notification = buildTaskReminderNotification(
+            context = context,
+            task = task,
+            occurrence = occurrence,
+            reminder = reminder,
+            settings = settings,
+            inQuiet = inQuiet,
+        )
+        NotificationManagerCompat.from(context).notify(notifId, notification)
+    }
+
+    internal fun buildTaskReminderNotification(
+        context: Context,
+        task: TaskEntity,
+        occurrence: TaskOccurrenceEntity,
+        reminder: ReminderEntity,
+        settings: ReminderSettings,
+        inQuiet: Boolean,
+    ): android.app.Notification {
         val channelId = if (inQuiet) QUIET_CHANNEL_ID else soundingChannelId(settings.soundChannelVersion)
         val notifId = notificationIdFor(reminder.id)
 
@@ -258,7 +278,7 @@ object ReminderNotificationHelper {
             builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         }
 
-        NotificationManagerCompat.from(context).notify(notifId, builder.build())
+        return builder.build()
     }
 
     fun postTestReminder(context: Context, settings: ReminderSettings): String {
