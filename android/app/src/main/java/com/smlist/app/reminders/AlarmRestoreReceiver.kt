@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.smlist.app.data.db.SmsListDatabase
 import com.smlist.app.data.prefs.ReminderPreferences
+import com.smlist.app.widget.SmsListWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,6 +39,7 @@ class AlarmRestoreReceiver : BroadcastReceiver() {
                     settings = settings,
                     recalculateWallClock = recalculate,
                 )
+                SmsListWidgetUpdater.refreshAllSuspend(appContext)
             } finally {
                 pendingResult.finish()
             }

@@ -7,6 +7,7 @@ import com.smlist.app.data.db.SmsListDatabase
 import com.smlist.app.data.model.ReminderDeliveryState
 import com.smlist.app.domain.SnoozeCalculator
 import com.smlist.app.domain.SnoozePlanResult
+import com.smlist.app.widget.SmsListWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -52,6 +53,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
                             db.taskDao().markCompleted(task.id, nowMs, nowMs)
                         }
                         ReminderAlarmScheduler.cancelAllForOccurrence(appContext, db, occurrence.id, nowMs)
+                        SmsListWidgetUpdater.refreshAllSuspend(appContext)
                     }
 
                     ReminderNotificationHelper.ACTION_SNOOZE_PRESET -> {

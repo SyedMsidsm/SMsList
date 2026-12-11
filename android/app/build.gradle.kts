@@ -24,8 +24,8 @@ android {
         applicationId = "com.smlist.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8.0-block7"
+        versionCode = 9
+        versionName = "0.9.0-block8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -147,13 +147,14 @@ abstract class VerifyMergedManifestTask : DefaultTask() {
             throw GradleException("S9 violation: android:usesCleartextTraffic must be false (was $cleartext)")
         }
 
-        // S3 check: no app-owned receiver may be exported.
+        // S3 check: only widget providers may be exported receivers; all alarm/action/restore receivers must be exported="false".
         val receivers = doc.getElementsByTagName("receiver")
         for (i in 0 until receivers.length) {
             val node = receivers.item(i)
             val name = node.attributes?.getNamedItemNS(androidNs, "name")?.nodeValue ?: continue
             val exported = node.attributes?.getNamedItemNS(androidNs, "exported")?.nodeValue
-            if (name.startsWith("com.smlist.app.") && exported == "true") {
+            val isAllowedWidgetProvider = name.startsWith("com.smlist.app.widget.") && name.endsWith("WidgetProvider")
+            if (name.startsWith("com.smlist.app.") && exported == "true" && !isAllowedWidgetProvider) {
                 throw GradleException("S3 violation: receiver $name must have android:exported=\"false\"")
             }
         }

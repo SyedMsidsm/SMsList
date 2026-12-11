@@ -111,4 +111,18 @@
     <string name="action_snooze">Snooze</string>
     <string name="snooze_title">Snooze reminder</string>
     <string name="action_snooze_confirm">Snooze</string>
+
+    <string name="widget_compact_label">Sms List · Compact (2×2)</string>
+    <string name="widget_compact_desc">Next task and Done action.</string>
+    <string name="widget_wide_label">Sms List · Wide (4×2)</string>
+    <string name="widget_wide_desc">Next task, deadline, estimate, Done, and quick add.</string>
+    <string name="widget_expanded_label">Sms List · Expanded (4×4)</string>
+    <string name="widget_expanded_desc">Next task and scrollable list for Today.</string>
+    <string name="widget_empty_title">All caught up</string>
+    <string name="widget_empty_subtitle">Tap Add task to capture something new.</string>
+    <string name="widget_upcoming_kicker">UPCOMING</string>
+    <string name="widget_add_task">Add task</string>
+    <string name="widget_add_short">+ Add</string>
+    <string name="widget_open_short">Open</string>
+    <string name="widget_open_all">Open Sms List</string>
 </resources>

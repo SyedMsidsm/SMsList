@@ -18,6 +18,7 @@ import com.smlist.app.data.prefs.ReminderSettings
 import com.smlist.app.reminders.ReminderAlarmScheduler
 import com.smlist.app.reminders.ReminderNotificationHelper
 import com.smlist.app.reminders.ScheduledPrecision
+import com.smlist.app.widget.WidgetActionReceiver
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -335,6 +336,53 @@ class SmsListReminderTest {
         } finally {
             db.taskDao().hardDelete(taskId)
             db.recurringSeriesDao().deleteById(seriesId)
+        }
+    }
+
+    @Test
+    fun widgetDoneCompletesTaskCancelsReminderAndIsIdempotentOnDoubleTap() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = SmsListDatabase.getInstance(context)
+        val nowMs = System.currentTimeMillis()
+        val taskId = newStableId()
+        val occId = newStableId()
+        val remId = newStableId()
+
+        try {
+            db.taskDao().insert(
+                TaskEntity(id = taskId, title = "Widget task", createdAtEpochMs = nowMs, updatedAtEpochMs = nowMs),
+            )
+            db.occurrenceDao().insert(
+                TaskOccurrenceEntity(
+                    id = occId,
+                    taskId = taskId,
+                    seriesId = null,
+                    occurrenceDateIso = "2026-12-11",
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs,
+                ),
+            )
+            db.reminderDao().insert(
+                ReminderEntity(
+                    id = remId,
+                    occurrenceId = occId,
+                    anchorType = ReminderAnchorType.CUSTOM,
+                    triggerAtEpochMs = nowMs + 600_000L,
+                    deliveryState = ReminderDeliveryState.PENDING,
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs,
+                ),
+            )
+
+            // First tap completes and cancels pending reminder; duplicate tap is idempotent.
+            WidgetActionReceiver.completeFromWidget(context, db, taskId, null, nowMs + 1000L)
+            WidgetActionReceiver.completeFromWidget(context, db, taskId, null, nowMs + 2000L)
+
+            assertEquals(nowMs + 1000L, db.taskDao().getById(taskId)?.completedAtEpochMs)
+            assertEquals(ReminderDeliveryState.CANCELLED, db.reminderDao().getById(remId)?.deliveryState)
+        } finally {
+            ReminderAlarmScheduler.cancel(context, remId, occId)
+            db.taskDao().hardDelete(taskId)
         }
     }
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark mode monochrome widget tokens (docs/DESIGN.md). -->
+<resources>
+    <color name="widget_surface">#1F1F1F</color>
+    <color name="widget_surface_alt">#2A2A2A</color>
+    <color name="widget_border">#383838</color>
+    <color name="widget_text_primary">#F2F2F2</color>
+    <color name="widget_text_secondary">#B0B0B0</color>
+    <color name="widget_btn_primary_bg">#F2F2F2</color>
+    <color name="widget_btn_primary_fg">#111111</color>
+    <color name="widget_hero_bg">#131313</color>
+    <color name="widget_hero_fg">#F2F2F2</color>
+    <color name="widget_hero_muted">#B0B0B0</color>
+</resources>

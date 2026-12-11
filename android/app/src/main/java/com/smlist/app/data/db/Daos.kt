@@ -13,6 +13,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE deletedAtEpochMs IS NULL ORDER BY createdAtEpochMs DESC")
     fun observeActiveTasks(): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM tasks WHERE deletedAtEpochMs IS NULL ORDER BY createdAtEpochMs DESC")
+    suspend fun getAllActiveTasks(): List<TaskEntity>
+
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: String): TaskEntity?
 
@@ -79,6 +82,9 @@ interface RecurringSeriesDao {
     @Query("SELECT * FROM recurring_series")
     fun observeAll(): Flow<List<RecurringSeriesEntity>>
 
+    @Query("SELECT * FROM recurring_series")
+    suspend fun getAll(): List<RecurringSeriesEntity>
+
     @Query("SELECT * FROM recurring_series WHERE id = :id")
     suspend fun getById(id: String): RecurringSeriesEntity?
 
@@ -99,6 +105,9 @@ interface RecurringSeriesDao {
 interface OccurrenceDao {
     @Query("SELECT * FROM task_occurrences WHERE deletedAtEpochMs IS NULL ORDER BY occurrenceDateIso ASC")
     fun observeAllActive(): Flow<List<TaskOccurrenceEntity>>
+
+    @Query("SELECT * FROM task_occurrences WHERE deletedAtEpochMs IS NULL ORDER BY occurrenceDateIso ASC")
+    suspend fun getAllActive(): List<TaskOccurrenceEntity>
 
     @Query("SELECT * FROM task_occurrences WHERE taskId = :taskId AND deletedAtEpochMs IS NULL ORDER BY occurrenceDateIso ASC")
     fun observeForTask(taskId: String): Flow<List<TaskOccurrenceEntity>>

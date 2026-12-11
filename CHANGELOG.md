@@ -4,6 +4,15 @@ All work is grouped in the blocks it was done in. Each block was checked by the 
 
 ## 11 December 2026
 
+### Android Block 8 — Home-screen widgets
+
+- Added three monochrome home-screen widget entries (**Compact 2×2**, **Wide 4×2**, **Expanded 4×4**) backed by adaptive `AppWidgetProvider`s (`CompactWidgetProvider`, `WideWidgetProvider`, `ExpandedWidgetProvider`) that re-adapt smoothly on launcher resize (`onAppWidgetOptionsChanged`) in both light (`res/values/colors.xml`) and dark (`res/values-night/colors.xml`) themes.
+- Built `WidgetSnapshotBuilder` reusing `TodayProjection` + `NextTaskOrderer` so widgets always match Today, including Empty (*"All caught up"* + **Add task**) and Upcoming (*"Starts …"*) states.
+- Expanded (4×4) widget displays a natively scrollable `ListView` (`RemoteViews.RemoteCollectionItems` on API 31+) where every title tap opens Task Details and every **Done** button uses a `FLAG_IMMUTABLE` explicit `PendingIntent` (S3) targeting non-exported `WidgetActionReceiver`.
+- `WidgetActionReceiver` validates IDs against Room (S4), is idempotent on double-taps, cancels pending alarms & notifications, and refreshes all widgets; `MainActivity`, `ReminderActionReceiver`, and `AlarmRestoreReceiver` also refresh widgets automatically on every change.
+- Added `+ Add` / `Add task` Quick Capture deep-link from widgets into `MainActivity`.
+- Added 2 unit tests (`WidgetSnapshotBuilderTest`) and 1 instrumented widget-Done idempotency test — 45/45 unit tests and 14/14 instrumented tests passing; bumped `versionCode = 9` (`0.9.0-block8`).
+
 ### Android Block 7 — Completion, Undo, history, and weekly progress
 
 - Added immediate monochrome **Undo** snackbar on completion and deletion:
