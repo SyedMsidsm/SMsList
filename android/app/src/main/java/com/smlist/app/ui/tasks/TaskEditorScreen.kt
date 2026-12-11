@@ -46,10 +46,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smlist.app.R
 import com.smlist.app.data.db.CategoryEntity
+import com.smlist.app.data.db.RecurringSeriesEntity
 import com.smlist.app.data.db.TaskEntity
 import com.smlist.app.data.model.Importance
+import com.smlist.app.data.model.RepeatRuleType
+import com.smlist.app.domain.ConflictDetector
+import com.smlist.app.domain.RecurrenceEngine
 import com.smlist.app.domain.TaskScheduleValidator
 import com.smlist.app.domain.ValidationResult
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -63,12 +68,17 @@ data class TaskDraft(
     val startLocalDateTime: String?,
     val deadlineLocalDate: String?,
     val deadlineLocalTime: String?,
+    val repeatRuleType: RepeatRuleType? = null,
+    val weekdaysMask: Int = 0,
+    val intervalDays: Int? = null,
+    val repeatEndDateIso: String? = null,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TaskEditorScreen(
     existingTask: TaskEntity?,
+    existingSeries: RecurringSeriesEntity? = null,
     initialTitle: String = "",
     categories: List<CategoryEntity>,
     onCreateCategory: (String, onCreated: (String) -> Unit) -> Unit,
@@ -101,10 +111,34 @@ fun TaskEditorScreen(
     var deadlineLocalTime by rememberSaveable(existingTask?.id) {
         mutableStateOf(existingTask?.deadlineLocalTime)
     }
+    var repeatTypeName by rememberSaveable(existingTask?.id) {
+        mutableStateOf(existingSeries?.ruleType?.name)
+    }
+    var weekdaysMask by rememberSaveable(existingTask?.id) {
+        mutableStateOf(
+            existingSeries?.weekdaysMask
+                ?: RecurrenceEngine.weekdayBit(LocalDate.now().dayOfWeek),
+        )
+    }
+    var intervalDaysText by rememberSaveable(existingTask?.id) {
+        mutableStateOf((existingSeries?.intervalDays ?: 2).toString())
+    }
+    var repeatEndDateIso by rememberSaveable(existingTask?.id) {
+        mutableStateOf(existingSeries?.endDateIso)
+    }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var showNewCategoryDialog by rememberSaveable { mutableStateOf(false) }
 
     val importance = Importance.valueOf(importanceName)
+    val repeatRuleType = repeatTypeName?.let { RepeatRuleType.valueOf(it) }
+
+    val fitWarning = ConflictDetector.checkEstimateFit(
+        title = title.trim(),
+        startLocalDateTime = startLocalDateTime,
+        deadlineLocalDate = deadlineLocalDate,
+        deadlineLocalTime = deadlineLocalTime,
+        estimatedMinutes = estimateText.trim().toIntOrNull(),
+    )
 
     fun parseEstimateOrError(): Pair<Int?, String?> {
         val trimmed = estimateText.trim()
@@ -122,6 +156,21 @@ fun TaskEditorScreen(
             errorMessage = estimateError
             return
         }
+        val parsedInterval = if (repeatRuleType == RepeatRuleType.EVERY_N_DAYS) {
+            val n = intervalDaysText.trim().toIntOrNull()
+            if (n == null || n < 2) {
+                errorMessage = "Repeat interval must be at least 2 days."
+                return
+            }
+            n
+        } else {
+            null
+        }
+        if (repeatRuleType == RepeatRuleType.WEEKDAYS && weekdaysMask == 0) {
+            errorMessage = "Select at least one weekday for the repeat schedule."
+            return
+        }
+
         when (
             val result = TaskScheduleValidator.validate(
                 title = title,
@@ -146,6 +195,10 @@ fun TaskEditorScreen(
                         startLocalDateTime = startLocalDateTime,
                         deadlineLocalDate = deadlineLocalDate,
                         deadlineLocalTime = deadlineLocalTime,
+                        repeatRuleType = repeatRuleType,
+                        weekdaysMask = if (repeatRuleType == RepeatRuleType.WEEKDAYS) weekdaysMask else 0,
+                        intervalDays = parsedInterval,
+                        repeatEndDateIso = if (repeatRuleType != null) repeatEndDateIso else null,
                     ),
                 )
             }
@@ -212,6 +265,20 @@ fun TaskEditorScreen(
         ).show()
     }
 
+    fun pickRepeatEndDate() {
+        val initial = repeatEndDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?: LocalDate.now().plusMonths(1)
+        DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                repeatEndDateIso = LocalDate.of(year, month + 1, dayOfMonth).toString()
+            },
+            initial.year,
+            initial.monthValue - 1,
+            initial.dayOfMonth,
+        ).show()
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -271,7 +338,6 @@ fun TaskEditorScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (errorMessage != null) {
-                // Monochrome error callout with explicit text label (never colour alone).
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -284,6 +350,23 @@ fun TaskEditorScreen(
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                         fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+
+            if (fitWarning != null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onBackground),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Schedule warning: $fitWarning",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
                         modifier = Modifier.padding(14.dp),
                     )
                 }
@@ -411,6 +494,7 @@ fun TaskEditorScreen(
                 label = stringResource(R.string.label_start),
                 value = TaskScheduleValidator.formatStart(startLocalDateTime)
                     ?: stringResource(R.string.value_not_set),
+                helperNote = null,
                 primaryActionLabel = stringResource(R.string.action_pick_date_time),
                 onPrimaryAction = { pickStartDateTime() },
                 secondaryActionLabel = null,
@@ -426,6 +510,11 @@ fun TaskEditorScreen(
                 label = stringResource(R.string.label_deadline),
                 value = TaskScheduleValidator.formatDeadline(deadlineLocalDate, deadlineLocalTime)
                     ?: stringResource(R.string.value_not_set),
+                helperNote = if (deadlineLocalDate != null && deadlineLocalTime == null) {
+                    stringResource(R.string.date_only_reminder_note)
+                } else {
+                    null
+                },
                 primaryActionLabel = stringResource(R.string.action_pick_date),
                 onPrimaryAction = { pickDeadlineDate() },
                 secondaryActionLabel = stringResource(R.string.action_pick_time),
@@ -437,6 +526,100 @@ fun TaskEditorScreen(
                     errorMessage = null
                 },
             )
+
+            // Repeat schedule (Block 4, D9 approved: daily, weekdays, weekly, monthly, every N days, end date)
+            SectionLabel(stringResource(R.string.label_repeat))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MonochromeChoiceButton(
+                    label = stringResource(R.string.repeat_none),
+                    selected = repeatRuleType == null,
+                    onClick = { repeatTypeName = null },
+                )
+                MonochromeChoiceButton(
+                    label = "Daily",
+                    selected = repeatRuleType == RepeatRuleType.DAILY,
+                    onClick = { repeatTypeName = RepeatRuleType.DAILY.name },
+                )
+                MonochromeChoiceButton(
+                    label = "Weekdays",
+                    selected = repeatRuleType == RepeatRuleType.WEEKDAYS,
+                    onClick = { repeatTypeName = RepeatRuleType.WEEKDAYS.name },
+                )
+                MonochromeChoiceButton(
+                    label = "Weekly",
+                    selected = repeatRuleType == RepeatRuleType.WEEKLY,
+                    onClick = { repeatTypeName = RepeatRuleType.WEEKLY.name },
+                )
+                MonochromeChoiceButton(
+                    label = "Monthly",
+                    selected = repeatRuleType == RepeatRuleType.MONTHLY,
+                    onClick = { repeatTypeName = RepeatRuleType.MONTHLY.name },
+                )
+                MonochromeChoiceButton(
+                    label = "Every N days",
+                    selected = repeatRuleType == RepeatRuleType.EVERY_N_DAYS,
+                    onClick = { repeatTypeName = RepeatRuleType.EVERY_N_DAYS.name },
+                )
+            }
+
+            if (repeatRuleType == RepeatRuleType.WEEKDAYS) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(
+                        DayOfWeek.MONDAY to "Mon",
+                        DayOfWeek.TUESDAY to "Tue",
+                        DayOfWeek.WEDNESDAY to "Wed",
+                        DayOfWeek.THURSDAY to "Thu",
+                        DayOfWeek.FRIDAY to "Fri",
+                        DayOfWeek.SATURDAY to "Sat",
+                        DayOfWeek.SUNDAY to "Sun",
+                    ).forEach { (dow, label) ->
+                        MonochromeChoiceButton(
+                            label = label,
+                            selected = RecurrenceEngine.isWeekdaySelected(weekdaysMask, dow),
+                            onClick = {
+                                weekdaysMask = RecurrenceEngine.toggleWeekday(weekdaysMask, dow)
+                                errorMessage = null
+                            },
+                        )
+                    }
+                }
+            }
+
+            if (repeatRuleType == RepeatRuleType.EVERY_N_DAYS) {
+                OutlinedTextField(
+                    value = intervalDaysText,
+                    onValueChange = {
+                        intervalDaysText = it.filter { ch -> ch.isDigit() }
+                        errorMessage = null
+                    },
+                    label = { Text(stringResource(R.string.repeat_interval_hint)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            if (repeatRuleType != null) {
+                SchedulePickerCard(
+                    label = stringResource(R.string.label_repeat_end_date),
+                    value = TaskScheduleValidator.formatDeadline(repeatEndDateIso, null)
+                        ?: stringResource(R.string.repeat_no_end),
+                    helperNote = null,
+                    primaryActionLabel = stringResource(R.string.action_pick_date),
+                    onPrimaryAction = { pickRepeatEndDate() },
+                    secondaryActionLabel = null,
+                    onSecondaryAction = null,
+                    showClear = repeatEndDateIso != null,
+                    onClear = { repeatEndDateIso = null },
+                )
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -541,6 +724,7 @@ private fun MonochromeChoiceButton(
 private fun SchedulePickerCard(
     label: String,
     value: String,
+    helperNote: String?,
     primaryActionLabel: String,
     onPrimaryAction: () -> Unit,
     secondaryActionLabel: String?,
@@ -568,6 +752,14 @@ private fun SchedulePickerCard(
                 fontSize = 15.sp,
                 lineHeight = 20.sp,
             )
+            if (helperNote != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = helperNote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

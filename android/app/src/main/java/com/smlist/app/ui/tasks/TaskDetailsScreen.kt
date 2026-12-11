@@ -60,9 +60,12 @@ import java.time.LocalDateTime
 fun TaskDetailsScreen(
     task: TaskEntity?,
     categoryName: String?,
+    repeatLabel: String? = null,
+    activeOccurrenceId: String? = null,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onTogglePin: (Boolean) -> Unit,
+    onDeleteOccurrence: ((String) -> Unit)? = null,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -150,6 +153,9 @@ fun TaskDetailsScreen(
                     ) {
                         if (task.isPinned) {
                             MetaTag(text = "Pinned")
+                        }
+                        if (repeatLabel != null) {
+                            MetaTag(text = repeatLabel)
                         }
                         MetaTag(text = "Importance: ${task.importance.displayLabel()}")
                         MetaTag(text = categoryName ?: stringResource(R.string.category_uncategorized))
@@ -277,23 +283,80 @@ fun TaskDetailsScreen(
     }
 
     if (showDeleteConfirm) {
+        val isRecurring = task?.seriesId != null
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text(stringResource(R.string.delete_dialog_title)) },
-            text = { Text(stringResource(R.string.delete_dialog_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDelete()
-                    },
-                ) {
+            title = {
+                Text(
+                    stringResource(
+                        if (isRecurring) R.string.delete_recurring_title else R.string.delete_dialog_title,
+                    ),
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = stringResource(R.string.action_delete),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
+                        stringResource(
+                            if (isRecurring) R.string.delete_recurring_message else R.string.delete_dialog_message,
+                        ),
                     )
+                    if (isRecurring && activeOccurrenceId != null && onDeleteOccurrence != null) {
+                        OutlinedButton(
+                            onClick = {
+                                showDeleteConfirm = false
+                                onDeleteOccurrence(activeOccurrenceId)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_delete_occurrence_only),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 14.sp,
+                            )
+                        }
+                    }
+                    if (isRecurring) {
+                        Button(
+                            onClick = {
+                                showDeleteConfirm = false
+                                onDelete()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_delete_whole_series),
+                                fontSize = 14.sp,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (!isRecurring) {
+                    TextButton(
+                        onClick = {
+                            showDeleteConfirm = false
+                            onDelete()
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_delete),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             },
             dismissButton = {

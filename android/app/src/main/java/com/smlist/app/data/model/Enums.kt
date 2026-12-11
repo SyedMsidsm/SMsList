@@ -10,6 +10,8 @@ enum class RepeatRuleType {
     DAILY,
     WEEKDAYS,
     WEEKLY,
+    MONTHLY,
+    EVERY_N_DAYS,
 }
 
 enum class ReminderAnchorType {

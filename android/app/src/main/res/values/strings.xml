@@ -7,11 +7,16 @@
 
     <string name="nav_today">Today</string>
     <string name="nav_tasks">Tasks</string>
+    <string name="nav_calendar">Calendar</string>
 
     <string name="today_do_this_next">DO THIS NEXT</string>
+    <string name="today_overdue_section">Overdue</string>
     <string name="today_rest_ready">Ready next</string>
     <string name="today_upcoming">Upcoming (starts later)</string>
     <string name="today_empty">All clear. Tap + to add a task.</string>
+
+    <string name="calendar_day_empty">Nothing scheduled for this day.</string>
+    <string name="conflict_warning_title">Schedule warnings</string>
 
     <string name="all_tasks_title">Tasks</string>
     <string name="all_tasks_empty">No tasks yet. Tap + to add your first task.</string>
@@ -41,6 +46,12 @@
     <string name="label_estimate">Estimate</string>
     <string name="label_start">Start</string>
     <string name="label_deadline">Deadline</string>
+    <string name="label_repeat">Repeat</string>
+    <string name="label_repeat_end_date">Repeat end date</string>
+    <string name="repeat_none">No repeat</string>
+    <string name="repeat_interval_hint">Every how many days? (2+)</string>
+    <string name="repeat_no_end">No end date</string>
+    <string name="date_only_reminder_note">Date-only deadline · default reminder 9:00 AM</string>
 
     <string name="category_uncategorized">Uncategorized</string>
     <string name="value_not_set">Not set</string>
@@ -51,6 +62,9 @@
     <string name="pin_future_start_note">Pinned — this task has a future start time and will move to the top once that time arrives.</string>
 
     <string name="action_add">Add</string>
+    <string name="action_done">Done</string>
+    <string name="action_reschedule">Reschedule</string>
+    <string name="action_confirm_reschedule">Confirm reschedule</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_back">Back</string>
@@ -70,4 +84,9 @@
     <string name="new_category_hint">Category name</string>
     <string name="delete_dialog_title">Delete task?</string>
     <string name="delete_dialog_message">This permanently removes the task from your phone.</string>
+    <string name="delete_recurring_title">Delete repeating task?</string>
+    <string name="delete_recurring_message">Choose whether to delete only this occurrence or stop future repeats and delete the whole series.</string>
+    <string name="action_delete_occurrence_only">Delete this occurrence only</string>
+    <string name="action_delete_whole_series">Stop future repeats &amp; delete series</string>
+    <string name="delete_missed_occurrence_message">This deletes only this missed occurrence. Future days in the repeating series stay intact.</string>
 </resources>

@@ -19,14 +19,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,15 +43,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smlist.app.R
 import com.smlist.app.data.db.CategoryEntity
+import com.smlist.app.data.db.RecurringSeriesEntity
 import com.smlist.app.data.db.TaskEntity
-import com.smlist.app.domain.NextTaskOrderer
+import com.smlist.app.data.db.TaskOccurrenceEntity
 import com.smlist.app.domain.OrderedTask
+import com.smlist.app.domain.OverdueSeriesGroup
+import com.smlist.app.domain.RecurrenceEngine
 import com.smlist.app.domain.TaskScheduleValidator
+import com.smlist.app.domain.TodayProjection
 import com.smlist.app.ui.logo.SmMarkTile
 import com.smlist.app.ui.tasks.MetaTag
+import com.smlist.app.ui.tasks.RescheduleTarget
 import com.smlist.app.ui.tasks.displayLabel
 import com.smlist.app.ui.theme.SmsListColors
-import kotlinx.coroutines.delay
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -58,24 +65,27 @@ import java.util.Locale
 @Composable
 fun TodayScreen(
     tasks: List<TaskEntity>,
+    seriesById: Map<String, RecurringSeriesEntity>,
+    occurrences: List<TaskOccurrenceEntity>,
     categoriesById: Map<String, CategoryEntity>,
+    now: LocalDateTime,
     onTaskClick: (String) -> Unit,
     onPinTask: (String) -> Unit,
     onUnpinTask: (String) -> Unit,
+    onCompleteItem: (taskId: String, occurrenceId: String?) -> Unit,
+    onDeleteOccurrence: (occurrenceId: String) -> Unit = {},
+    onRescheduleRequest: (RescheduleTarget) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000L)
-            now = LocalDateTime.now()
-        }
+    var pendingDeleteOccurrence by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val fullView = remember(tasks, seriesById, occurrences, now) {
+        TodayProjection.build(tasks, seriesById, occurrences, now)
     }
-
-    val plan = remember(tasks, now) { NextTaskOrderer.buildPlan(tasks, now) }
+    val plan = fullView.plan
     val dateHeader = remember(now.toLocalDate()) {
         now.toLocalDate().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
     }
+    val hasOverdue = fullView.overdueSeriesGroups.isNotEmpty() || fullView.overdueSingleTasks.isNotEmpty()
 
     LazyColumn(
         modifier = modifier
@@ -105,7 +115,7 @@ fun TodayScreen(
             }
         }
 
-        if (plan.recommended == null && plan.upcoming.isEmpty()) {
+        if (plan.recommended == null && plan.upcoming.isEmpty() && !hasOverdue) {
             item(key = "empty") {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -125,12 +135,70 @@ fun TodayScreen(
         }
 
         plan.recommended?.let { hero ->
-            item(key = "hero_${hero.task.id}") {
+            val occId = fullView.todayOccurrenceIdByTaskId[hero.task.id]
+            item(key = "hero_${hero.task.id}_${occId.orEmpty()}") {
                 DoThisNextHeroCard(
                     ordered = hero,
                     categoryName = hero.task.categoryId?.let { categoriesById[it]?.name },
+                    repeatLabel = hero.task.seriesId?.let { seriesById[it] }?.let { RecurrenceEngine.describeSeries(it) },
                     onViewTask = { onTaskClick(hero.task.id) },
+                    onDone = { onCompleteItem(hero.task.id, occId) },
                     onUnpin = { onUnpinTask(hero.task.id) },
+                )
+            }
+        }
+
+        if (hasOverdue) {
+            item(key = "overdue_header") {
+                Text(
+                    text = stringResource(R.string.today_overdue_section),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+
+            items(fullView.overdueSeriesGroups, key = { "overdue_series_${it.series.id}" }) { group ->
+                OverdueSeriesCard(
+                    group = group,
+                    onTaskClick = { onTaskClick(group.task.id) },
+                    onCompleteOccurrence = { occId -> onCompleteItem(group.task.id, occId) },
+                    onDeleteOccurrenceRequest = { occId, dateLabel ->
+                        pendingDeleteOccurrence = occId to "${group.task.title} ($dateLabel)"
+                    },
+                    onRescheduleOccurrence = { occ ->
+                        onRescheduleRequest(
+                            RescheduleTarget(
+                                title = group.task.title,
+                                taskId = group.task.id,
+                                occurrenceId = occ.id,
+                                originalStartLocalDateTime = occ.startLocalDateTime,
+                                originalDeadlineLocalDate = occ.deadlineLocalDate ?: occ.occurrenceDateIso,
+                                originalDeadlineLocalTime = occ.deadlineLocalTime,
+                            ),
+                        )
+                    },
+                )
+            }
+
+            items(fullView.overdueSingleTasks, key = { "overdue_single_${it.id}" }) { task ->
+                OverdueSingleTaskCard(
+                    task = task,
+                    onClick = { onTaskClick(task.id) },
+                    onDone = { onCompleteItem(task.id, null) },
+                    onReschedule = {
+                        onRescheduleRequest(
+                            RescheduleTarget(
+                                title = task.title,
+                                taskId = task.id,
+                                occurrenceId = null,
+                                originalStartLocalDateTime = task.startLocalDateTime,
+                                originalDeadlineLocalDate = task.deadlineLocalDate,
+                                originalDeadlineLocalTime = task.deadlineLocalTime,
+                            ),
+                        )
+                    },
                 )
             }
         }
@@ -146,10 +214,13 @@ fun TodayScreen(
                 )
             }
             items(plan.restReady, key = { "ready_${it.task.id}" }) { ordered ->
+                val occId = fullView.todayOccurrenceIdByTaskId[ordered.task.id]
                 ReadyTaskCard(
                     ordered = ordered,
                     categoryName = ordered.task.categoryId?.let { categoriesById[it]?.name },
+                    repeatLabel = ordered.task.seriesId?.let { seriesById[it] }?.let { RecurrenceEngine.describeSeries(it) },
                     onClick = { onTaskClick(ordered.task.id) },
+                    onDone = { onCompleteItem(ordered.task.id, occId) },
                     onPin = { onPinTask(ordered.task.id) },
                 )
             }
@@ -174,6 +245,208 @@ fun TodayScreen(
             }
         }
     }
+
+    pendingDeleteOccurrence?.let { (occId, label) ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteOccurrence = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Delete $label?") },
+            text = { Text(stringResource(R.string.delete_missed_occurrence_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteOccurrence = null
+                        onDeleteOccurrence(occId)
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_delete_occurrence_only),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteOccurrence = null }) {
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OverdueSeriesCard(
+    group: OverdueSeriesGroup,
+    onTaskClick: () -> Unit,
+    onCompleteOccurrence: (String) -> Unit,
+    onDeleteOccurrenceRequest: (occurrenceId: String, dateLabel: String) -> Unit,
+    onRescheduleOccurrence: (TaskOccurrenceEntity) -> Unit,
+) {
+    val dateFmt = remember { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()) }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.onBackground),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = onTaskClick),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = group.task.title,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "${RecurrenceEngine.describeSeries(group.series)} · ${group.missedOccurrences.size} missed ${
+                            if (group.missedOccurrences.size == 1) "day" else "days"
+                        } (not completed)",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            group.missedOccurrences.forEachIndexed { index, occ ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+                val dateLabel = runCatching { LocalDate.parse(occ.occurrenceDateIso).format(dateFmt) }
+                    .getOrDefault(occ.occurrenceDateIso)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Missed · $dateLabel",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = { onCompleteOccurrence(occ.id) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.action_done), fontSize = 13.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { onRescheduleOccurrence(occ) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_reschedule),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 13.sp,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { onDeleteOccurrenceRequest(occ.id, dateLabel) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_delete),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OverdueSingleTaskCard(
+    task: TaskEntity,
+    onClick: () -> Unit,
+    onDone: () -> Unit,
+    onReschedule: () -> Unit,
+) {
+    val dueText = TaskScheduleValidator.formatDeadline(task.deadlineLocalDate, task.deadlineLocalTime)
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.onBackground),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = task.title,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (dueText != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Overdue · was due $dueText",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onDone,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.action_done), fontSize = 13.sp)
+                }
+                OutlinedButton(
+                    onClick = onReschedule,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_reschedule),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -181,11 +454,12 @@ fun TodayScreen(
 private fun DoThisNextHeroCard(
     ordered: OrderedTask,
     categoryName: String?,
+    repeatLabel: String?,
     onViewTask: () -> Unit,
+    onDone: () -> Unit,
     onUnpin: () -> Unit,
 ) {
     val isDark = isSystemInDarkTheme()
-    // docs/DESIGN.md: Hero surface #252525 in light mode, elevated dark surface in dark mode.
     val heroBg = if (isDark) SmsListColors.DarkSurface else Color(0xFF252525)
     val heroFg = if (isDark) SmsListColors.Paper else SmsListColors.White
     val heroMuted = if (isDark) SmsListColors.DarkSecondaryText else Color(0xFFD0D0D0)
@@ -243,6 +517,9 @@ private fun DoThisNextHeroCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 HeroTag(text = ordered.task.importance.displayLabel(), bg = heroChipBg, fg = heroFg)
+                if (repeatLabel != null) {
+                    HeroTag(text = repeatLabel, bg = heroChipBg, fg = heroFg)
+                }
                 if (categoryName != null) {
                     HeroTag(text = categoryName, bg = heroChipBg, fg = heroFg)
                 }
@@ -258,7 +535,7 @@ private fun DoThisNextHeroCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(
-                    onClick = onViewTask,
+                    onClick = onDone,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = heroFg,
@@ -267,9 +544,21 @@ private fun DoThisNextHeroCard(
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.action_view_task),
+                        text = stringResource(R.string.action_done),
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                OutlinedButton(
+                    onClick = onViewTask,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, heroMuted),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_view_task),
+                        color = heroFg,
+                        fontSize = 14.sp,
                     )
                 }
                 if (ordered.task.isPinned) {
@@ -312,7 +601,9 @@ private fun HeroTag(text: String, bg: Color, fg: Color) {
 private fun ReadyTaskCard(
     ordered: OrderedTask,
     categoryName: String?,
+    repeatLabel: String?,
     onClick: () -> Unit,
+    onDone: () -> Unit,
     onPin: () -> Unit,
 ) {
     val task = ordered.task
@@ -345,6 +636,9 @@ private fun ReadyTaskCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 MetaTag(text = task.importance.displayLabel())
+                if (repeatLabel != null) {
+                    MetaTag(text = repeatLabel)
+                }
                 if (ordered.isOverdue) {
                     MetaTag(text = "Overdue")
                 }
@@ -356,17 +650,33 @@ private fun ReadyTaskCard(
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = onPin,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.heightIn(min = 48.dp),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.action_pin_do_first),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 13.sp,
-                )
+                Button(
+                    onClick = onDone,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.action_done), fontSize = 13.sp)
+                }
+                OutlinedButton(
+                    onClick = onPin,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_pin_do_first),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 13.sp,
+                    )
+                }
             }
         }
     }

@@ -2,10 +2,18 @@ package com.smlist.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import com.smlist.app.R
 
 // Monochrome design tokens from docs/DESIGN.md and docs/LOGO.md. No colour anywhere.
 object SmsListColors {
@@ -23,6 +31,55 @@ object SmsListColors {
     val DarkSecondaryText = Color(0xFFB0B0B0)
     val DarkOutline = Color(0xFF383838)
 }
+
+@OptIn(ExperimentalTextApi::class)
+val InterFontFamily = FontFamily(
+    Font(
+        resId = R.font.inter_variable,
+        weight = FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(400)),
+    ),
+    Font(
+        resId = R.font.inter_variable,
+        weight = FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(500)),
+    ),
+    Font(
+        resId = R.font.inter_variable,
+        weight = FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(600)),
+    ),
+    Font(
+        resId = R.font.inter_variable,
+        weight = FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700)),
+    ),
+)
+
+private val DefaultTypography = Typography()
+
+private fun TextStyle.withInter(): TextStyle = copy(
+    fontFamily = InterFontFamily,
+    fontFeatureSettings = "tnum",
+)
+
+val SmsListTypography = Typography(
+    displayLarge = DefaultTypography.displayLarge.withInter(),
+    displayMedium = DefaultTypography.displayMedium.withInter(),
+    displaySmall = DefaultTypography.displaySmall.withInter(),
+    headlineLarge = DefaultTypography.headlineLarge.withInter(),
+    headlineMedium = DefaultTypography.headlineMedium.withInter(),
+    headlineSmall = DefaultTypography.headlineSmall.withInter(),
+    titleLarge = DefaultTypography.titleLarge.withInter(),
+    titleMedium = DefaultTypography.titleMedium.withInter(),
+    titleSmall = DefaultTypography.titleSmall.withInter(),
+    bodyLarge = DefaultTypography.bodyLarge.withInter(),
+    bodyMedium = DefaultTypography.bodyMedium.withInter(),
+    bodySmall = DefaultTypography.bodySmall.withInter(),
+    labelLarge = DefaultTypography.labelLarge.withInter(),
+    labelMedium = DefaultTypography.labelMedium.withInter(),
+    labelSmall = DefaultTypography.labelSmall.withInter(),
+)
 
 private val LightColorScheme = lightColorScheme(
     primary = SmsListColors.Ink,
@@ -63,6 +120,7 @@ fun SmsListTheme(
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+        typography = SmsListTypography,
         content = content,
     )
 }
