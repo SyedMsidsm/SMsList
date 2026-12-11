@@ -49,9 +49,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smlist.app.R
 import com.smlist.app.data.db.TaskEntity
+import com.smlist.app.domain.NextTaskOrderer
 import com.smlist.app.domain.NoteSegment
 import com.smlist.app.domain.SafeLinkParser
 import com.smlist.app.domain.TaskScheduleValidator
+import java.time.LocalDateTime
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -60,6 +62,7 @@ fun TaskDetailsScreen(
     categoryName: String?,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onTogglePin: (Boolean) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -145,8 +148,37 @@ fun TaskDetailsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        if (task.isPinned) {
+                            MetaTag(text = "Pinned")
+                        }
                         MetaTag(text = "Importance: ${task.importance.displayLabel()}")
                         MetaTag(text = categoryName ?: stringResource(R.string.category_uncategorized))
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    val isFutureStart = NextTaskOrderer.isFutureStart(task, LocalDateTime.now())
+                    OutlinedButton(
+                        onClick = { onTogglePin(!task.isPinned) },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (task.isPinned) R.string.action_unpin else R.string.action_pin_do_first,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    if (task.isPinned && isFutureStart) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.pin_future_start_note),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                        )
                     }
                 }
             }

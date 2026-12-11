@@ -3,7 +3,6 @@ package com.smlist.app.ui.tasks
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,8 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,25 +24,24 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -55,118 +51,254 @@ import com.smlist.app.R
 import com.smlist.app.data.db.CategoryEntity
 import com.smlist.app.data.db.TaskEntity
 import com.smlist.app.data.model.Importance
+import com.smlist.app.domain.CategoryFilter
+import com.smlist.app.domain.TaskFilter
 import com.smlist.app.domain.TaskScheduleValidator
 import com.smlist.app.ui.logo.SmMarkTile
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AllTasksScreen(
     tasks: List<TaskEntity>,
+    categories: List<CategoryEntity>,
     categoriesById: Map<String, CategoryEntity>,
     onTaskClick: (String) -> Unit,
-    onQuickSave: (String) -> Unit,
-    onOpenFullEditor: (String) -> Unit,
+    onOpenCategories: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showQuickCapture by rememberSaveable { mutableStateOf(false) }
-    val addTaskLabel = stringResource(R.string.cd_add_task)
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedImportanceName by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedCategoryKey by rememberSaveable { mutableStateOf("ALL") }
 
-    Scaffold(
+    val selectedImportance = selectedImportanceName?.let { Importance.valueOf(it) }
+    val categoryFilter = when (selectedCategoryKey) {
+        "ALL" -> CategoryFilter.All
+        "UNCATEGORIZED" -> CategoryFilter.Uncategorized
+        else -> if (categoriesById.containsKey(selectedCategoryKey)) {
+            CategoryFilter.Specific(selectedCategoryKey)
+        } else {
+            CategoryFilter.All
+        }
+    }
+
+    val filteredTasks = remember(tasks, query, selectedImportance, categoryFilter) {
+        TaskFilter.apply(
+            tasks = tasks,
+            query = query,
+            importance = selectedImportance,
+            categoryFilter = categoryFilter,
+        )
+    }
+    val hasActiveFilter = query.isNotBlank() || selectedImportance != null || categoryFilter != CategoryFilter.All
+
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .safeDrawingPadding(),
-        containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showQuickCapture = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .size(56.dp)
-                    .semantics { contentDescription = addTaskLabel },
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
+    ) {
+        item(key = "header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = "+",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Normal,
-                )
-            }
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 20.dp),
-        ) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SmMarkTile(size = 36.dp)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SmMarkTile(size = 36.dp)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.all_tasks_title),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontSize = 28.sp,
+                            lineHeight = 34.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = if (hasActiveFilter) {
+                                "${filteredTasks.size} of ${tasks.size} tasks"
+                            } else {
+                                "${tasks.size} ${if (tasks.size == 1) "task" else "tasks"}"
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = onOpenCategories,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Text(
-                        text = stringResource(R.string.all_tasks_title),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 28.sp,
-                        lineHeight = 34.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "${tasks.size} ${if (tasks.size == 1) "task" else "tasks"}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
+                        text = stringResource(R.string.categories_title),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 14.sp,
                     )
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(16.dp))
+        item(key = "search") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.search_tasks_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f),
+                )
+                if (query.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { query = "" },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_clear),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
 
-            if (tasks.isEmpty()) {
+        item(key = "importance_filters") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChipButton(
+                    label = stringResource(R.string.filter_all_importance),
+                    selected = selectedImportance == null,
+                    onClick = { selectedImportanceName = null },
+                )
+                Importance.entries.forEach { imp ->
+                    FilterChipButton(
+                        label = imp.displayLabel(),
+                        selected = selectedImportance == imp,
+                        onClick = { selectedImportanceName = imp.name },
+                    )
+                }
+            }
+        }
+
+        item(key = "category_filters") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChipButton(
+                    label = stringResource(R.string.filter_all_categories),
+                    selected = categoryFilter == CategoryFilter.All,
+                    onClick = { selectedCategoryKey = "ALL" },
+                )
+                FilterChipButton(
+                    label = stringResource(R.string.category_uncategorized),
+                    selected = categoryFilter == CategoryFilter.Uncategorized,
+                    onClick = { selectedCategoryKey = "UNCATEGORIZED" },
+                )
+                categories.forEach { cat ->
+                    FilterChipButton(
+                        label = cat.name,
+                        selected = categoryFilter == CategoryFilter.Specific(cat.id),
+                        onClick = { selectedCategoryKey = cat.id },
+                    )
+                }
+            }
+        }
+
+        if (filteredTasks.isEmpty()) {
+            item(key = "empty") {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = stringResource(R.string.all_tasks_empty),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 15.sp,
-                        lineHeight = 22.sp,
-                        modifier = Modifier.padding(20.dp),
-                    )
-                }
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 96.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(tasks, key = { it.id }) { task ->
-                        TaskRowCard(
-                            task = task,
-                            categoryName = task.categoryId?.let { categoriesById[it]?.name },
-                            onClick = { onTaskClick(task.id) },
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            text = stringResource(
+                                if (hasActiveFilter) R.string.all_tasks_no_matches else R.string.all_tasks_empty,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
                         )
+                        if (hasActiveFilter) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    query = ""
+                                    selectedImportanceName = null
+                                    selectedCategoryKey = "ALL"
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_reset_filters),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
                     }
                 }
             }
+        } else {
+            items(filteredTasks, key = { it.id }) { task ->
+                TaskRowCard(
+                    task = task,
+                    categoryName = task.categoryId?.let { categoriesById[it]?.name },
+                    onClick = { onTaskClick(task.id) },
+                )
+            }
         }
     }
+}
 
-    if (showQuickCapture) {
-        QuickCaptureSheet(
-            onDismiss = { showQuickCapture = false },
-            onSave = { title ->
-                onQuickSave(title)
-                showQuickCapture = false
-            },
-            onMoreDetails = { draftTitle ->
-                showQuickCapture = false
-                onOpenFullEditor(draftTitle)
-            },
-        )
+@Composable
+private fun FilterChipButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    if (selected) {
+        Button(
+            onClick = onClick,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .semantics { this.selected = true },
+        ) {
+            Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .semantics { this.selected = false },
+        ) {
+            Text(text = label, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+        }
     }
 }
 
@@ -208,10 +340,11 @@ private fun TaskRowCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                MetaTag(text = task.importance.displayLabel())
-                if (categoryName != null) {
-                    MetaTag(text = categoryName)
+                if (task.isPinned) {
+                    MetaTag(text = "Pinned")
                 }
+                MetaTag(text = task.importance.displayLabel())
+                MetaTag(text = categoryName ?: stringResource(R.string.category_uncategorized))
                 if (estimateText != null) {
                     MetaTag(text = estimateText)
                 }
@@ -259,7 +392,7 @@ internal fun MetaTag(text: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuickCaptureSheet(
+fun QuickCaptureSheet(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
     onMoreDetails: (String) -> Unit,

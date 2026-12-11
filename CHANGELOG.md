@@ -4,6 +4,15 @@ All work is grouped in the blocks it was done in. Each block was checked by the 
 
 ## 6 December 2026
 
+### Android Block 3 — Categories, search, Today and “Do this next”
+
+- Implemented pure-Kotlin `NextTaskOrderer` following every `SPEC.md` rule: eligible tasks (unfinished, start time absent or arrived), single manual pin ("Do first") that never overrides a future start time, imminent deadlines (latest sensible start within 1 hour, using deadline alone if estimate is unknown), then importance → overdue status → earliest deadline (undated last) → oldest creation time, with plain-English reasons.
+- Built the monochrome **Today** screen with the high-contrast **DO THIS NEXT** hero card, **Ready next** list with quick Pin, and **Upcoming (starts later)** section; added Pin / Unpin to **Task Details** backed by an atomic `pinExclusively` Room transaction.
+- Added **Tasks** search (title and notes), importance filters, category filters (including Uncategorized), and the **Categories** management screen (deleting a category keeps its tasks as Uncategorized).
+- Added monochrome bottom navigation (**Today** | **Tasks**) with the `+` Quick Capture FAB available on both tabs.
+- Added 10 new unit tests (`NextTaskOrdererTest`, `TaskFilterTest`) bringing the total to 24 passing unit tests.
+- Bumped `versionCode = 4` (`0.4.0-block3`), passed S1/S2/S9 manifest checks and R8 release build, and produced the signed release APK ready for in-place upgrade on the Galaxy S24 Ultra.
+
 ### Android Block 2 — Capture, list, details, editor
 
 - Replaced the temporary Block 1 debug screen with the full monochrome **All Tasks** list, **Quick Capture** bottom sheet (`+` FAB, title-only save or "More details"), **Task Details**, and full **Task Editor** (title, notes, category with inline new-category creation, High/Medium/Low importance, optional duration estimate, separate local start date/time and deadline date/optional time).

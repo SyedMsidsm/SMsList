@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -20,6 +21,18 @@ interface TaskDao {
 
     @Update
     suspend fun update(task: TaskEntity)
+
+    @Query("UPDATE tasks SET isPinned = 0 WHERE isPinned = 1")
+    suspend fun clearAllPins()
+
+    @Query("UPDATE tasks SET isPinned = :pinned, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :id")
+    suspend fun setPinned(id: String, pinned: Boolean, updatedAtEpochMs: Long)
+
+    @Transaction
+    suspend fun pinExclusively(taskId: String, nowEpochMs: Long) {
+        clearAllPins()
+        setPinned(id = taskId, pinned = true, updatedAtEpochMs = nowEpochMs)
+    }
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun hardDelete(id: String)
