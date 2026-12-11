@@ -1,7 +1,10 @@
 package com.smlist.app
 
+import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -204,6 +207,24 @@ class MainActivity : ComponentActivity() {
                 val remindersByOccurrence = remember(allReminders) { allReminders.groupBy { it.occurrenceId } }
                 val undoLabel = stringResource(R.string.action_undo)
 
+                suspend fun showUndoSnackbar(message: String): SnackbarResult {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val timeoutMs = recommendedUndoTimeoutMs(applicationContext)
+                    val dismissJob = scope.launch {
+                        delay(timeoutMs)
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                    }
+                    return try {
+                        snackbarHostState.showSnackbar(
+                            message = message,
+                            actionLabel = undoLabel,
+                            duration = SnackbarDuration.Indefinite,
+                        )
+                    } finally {
+                        dismissJob.cancel()
+                    }
+                }
+
                 // Materialize missing recurring occurrences whenever tasks, series, or the local date changes.
                 LaunchedEffect(tasks, seriesList, now.toLocalDate()) {
                     val today = now.toLocalDate()
@@ -258,12 +279,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        val result = snackbarHostState.showSnackbar(
-                            message = "Completed \"${task.title}\"",
-                            actionLabel = undoLabel,
-                            duration = SnackbarDuration.Long,
-                        )
+                        val result = showUndoSnackbar("Completed \"${task.title}\"")
                         if (result == SnackbarResult.ActionPerformed) {
                             val restoreNow = System.currentTimeMillis()
                             if (occurrenceId != null) {
@@ -318,12 +334,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        val result = snackbarHostState.showSnackbar(
-                            message = "Deleted \"${task.title}\"",
-                            actionLabel = undoLabel,
-                            duration = SnackbarDuration.Long,
-                        )
+                        val result = showUndoSnackbar("Deleted \"${task.title}\"")
                         if (result == SnackbarResult.ActionPerformed) {
                             val restoreNow = System.currentTimeMillis()
                             db.taskDao().markDeleted(taskId, null, restoreNow)
@@ -354,12 +365,7 @@ class MainActivity : ComponentActivity() {
                         )
                         db.occurrenceDao().markDeleted(occId, nowMs, nowMs)
 
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        val result = snackbarHostState.showSnackbar(
-                            message = "Deleted occurrence of \"$title\"",
-                            actionLabel = undoLabel,
-                            duration = SnackbarDuration.Long,
-                        )
+                        val result = showUndoSnackbar("Deleted occurrence of \"$title\"")
                         if (result == SnackbarResult.ActionPerformed) {
                             val restoreNow = System.currentTimeMillis()
                             db.occurrenceDao().markDeleted(occId, null, restoreNow)
@@ -944,6 +950,20 @@ class MainActivity : ComponentActivity() {
     companion object {
         // Cold-start-only gate: never replay the opening animation on rotation or resume.
         private var hasPlayedOpeningThisLaunch: Boolean = false
+        private const val UNDO_BASE_TIMEOUT_MS = 9_000
+
+        /** SPEC.md: 9-second Undo baseline that respects Android accessibility timeout recommendations. */
+        private fun recommendedUndoTimeoutMs(context: Context): Long {
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && am != null) {
+                am.getRecommendedTimeoutMillis(
+                    UNDO_BASE_TIMEOUT_MS,
+                    AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,
+                ).toLong().coerceAtLeast(UNDO_BASE_TIMEOUT_MS.toLong())
+            } else {
+                UNDO_BASE_TIMEOUT_MS.toLong()
+            }
+        }
     }
 }
 
