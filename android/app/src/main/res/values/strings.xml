@@ -3,4 +3,8 @@
     <string name="app_name">Sms List</string>
     <string name="cd_sm_logo">Sms List logo</string>
     <string name="opening_skip_action">Skip opening animation</string>
+    <string name="block1_subtitle">Block 1 · Local storage check</string>
+    <string name="block1_title_hint">Task title</string>
+    <string name="block1_add_button">Add</string>
+    <string name="block1_empty_state">No tasks yet. Add one above to test offline persistence.</string>
 </resources>

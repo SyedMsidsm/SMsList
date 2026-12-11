@@ -1,0 +1,80 @@
+package com.smlist.app.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TaskDao {
+    @Query("SELECT * FROM tasks WHERE deletedAtEpochMs IS NULL ORDER BY createdAtEpochMs DESC")
+    fun observeActiveTasks(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    suspend fun getById(id: String): TaskEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(task: TaskEntity)
+
+    @Update
+    suspend fun update(task: TaskEntity)
+
+    @Query("DELETE FROM tasks WHERE id = :id")
+    suspend fun hardDelete(id: String)
+}
+
+@Dao
+interface CategoryDao {
+    @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE ASC")
+    fun observeAll(): Flow<List<CategoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(category: CategoryEntity)
+
+    @Query("DELETE FROM categories WHERE id = :id")
+    suspend fun deleteById(id: String)
+}
+
+@Dao
+interface RecurringSeriesDao {
+    @Query("SELECT * FROM recurring_series WHERE id = :id")
+    suspend fun getById(id: String): RecurringSeriesEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(series: RecurringSeriesEntity)
+
+    @Query("DELETE FROM recurring_series WHERE id = :id")
+    suspend fun deleteById(id: String)
+}
+
+@Dao
+interface OccurrenceDao {
+    @Query("SELECT * FROM task_occurrences WHERE taskId = :taskId AND deletedAtEpochMs IS NULL ORDER BY occurrenceDateIso ASC")
+    fun observeForTask(taskId: String): Flow<List<TaskOccurrenceEntity>>
+
+    @Query("SELECT * FROM task_occurrences WHERE id = :id")
+    suspend fun getById(id: String): TaskOccurrenceEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(occurrence: TaskOccurrenceEntity)
+
+    @Update
+    suspend fun update(occurrence: TaskOccurrenceEntity)
+}
+
+@Dao
+interface ReminderDao {
+    @Query("SELECT * FROM reminders WHERE occurrenceId = :occurrenceId ORDER BY triggerAtEpochMs ASC")
+    fun observeForOccurrence(occurrenceId: String): Flow<List<ReminderEntity>>
+
+    @Query("SELECT * FROM reminders WHERE id = :id")
+    suspend fun getById(id: String): ReminderEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(reminder: ReminderEntity)
+
+    @Update
+    suspend fun update(reminder: ReminderEntity)
+}
