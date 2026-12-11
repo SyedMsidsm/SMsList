@@ -18,6 +18,7 @@ data class WidgetTaskItem(
     val subtitle: String,
     val isOverdue: Boolean,
     val isPinned: Boolean,
+    val isUpcoming: Boolean = false,
 )
 
 sealed interface WidgetSnapshot {
@@ -26,6 +27,7 @@ sealed interface WidgetSnapshot {
         val rest: List<WidgetTaskItem>,
         val totalReadyCount: Int,
         val upcomingCount: Int,
+        val upcoming: List<WidgetTaskItem> = emptyList(),
     ) : WidgetSnapshot
 
     data class UpcomingOnly(
@@ -77,11 +79,26 @@ object WidgetSnapshotBuilder {
                     occurrenceId = full.todayOccurrenceIdByTaskId[ordered.task.id],
                 )
             }
+            val upcomingItems = plan.upcoming.map { task ->
+                val startsLabel = TaskScheduleValidator.formatStart(task.startLocalDateTime)
+                    ?.let { "Upcoming · Starts $it" }
+                    ?: "Upcoming · Starts later"
+                WidgetTaskItem(
+                    taskId = task.id,
+                    occurrenceId = full.todayOccurrenceIdByTaskId[task.id],
+                    title = task.title,
+                    subtitle = startsLabel,
+                    isOverdue = false,
+                    isPinned = false,
+                    isUpcoming = true,
+                )
+            }
             return WidgetSnapshot.Ready(
                 hero = heroItem,
                 rest = restItems,
                 totalReadyCount = 1 + restItems.size,
                 upcomingCount = plan.upcoming.size,
+                upcoming = upcomingItems,
             )
         }
 
