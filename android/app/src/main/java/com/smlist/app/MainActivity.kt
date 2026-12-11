@@ -4,13 +4,14 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,9 +55,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -69,17 +74,21 @@ import com.smlist.app.data.db.newStableId
 import com.smlist.app.data.model.ReminderDeliveryState
 import com.smlist.app.data.prefs.ReminderPreferences
 import com.smlist.app.data.prefs.ReminderSettings
+import com.smlist.app.data.prefs.ThemeMode
 import com.smlist.app.domain.CompletedEntry
 import com.smlist.app.domain.RecurrenceEngine
 import com.smlist.app.domain.ReminderPlanResult
 import com.smlist.app.domain.ReminderPlanner
 import com.smlist.app.reminders.ReminderAlarmScheduler
 import com.smlist.app.reminders.ReminderNotificationHelper
+import com.smlist.app.security.AppLockHelper
 import com.smlist.app.ui.calendar.CalendarScreen
 import com.smlist.app.ui.categories.CategoriesScreen
 import com.smlist.app.ui.logo.SmOpeningScreen
 import com.smlist.app.ui.progress.ProgressScreen
 import com.smlist.app.ui.reminders.ReminderSetupScreen
+import com.smlist.app.ui.settings.AppLockGateScreen
+import com.smlist.app.ui.settings.SettingsScreen
 import com.smlist.app.ui.tasks.AllTasksScreen
 import com.smlist.app.ui.tasks.QuickCaptureSheet
 import com.smlist.app.ui.tasks.RescheduleDialog
@@ -107,10 +116,11 @@ private enum class OverlayScreen {
     DETAILS,
     EDITOR,
     CATEGORIES,
+    SETTINGS,
     REMINDER_SETUP,
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val deepLinkTaskId = mutableStateOf<String?>(null)
     private val deepLinkQuickCapture = mutableStateOf(false)
 
@@ -142,7 +152,49 @@ class MainActivity : ComponentActivity() {
         val db = SmsListDatabase.getInstance(applicationContext)
 
         setContent {
-            SmsListTheme {
+            val reminderSettings by remember { ReminderPreferences.observe(applicationContext) }
+                .collectAsState(initial = ReminderSettings())
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (reminderSettings.themeMode) {
+                ThemeMode.SYSTEM -> systemDark
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !darkTheme
+                controller.isAppearanceLightNavigationBars = !darkTheme
+                if (reminderSettings.hideInRecents) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+
+            var isUnlocked by remember { mutableStateOf(false) }
+            var lockError by remember { mutableStateOf<String?>(null) }
+
+            fun triggerAppUnlock() {
+                AppLockHelper.authenticate(
+                    activity = this@MainActivity,
+                    title = "Unlock Sms List",
+                    subtitle = "Confirm fingerprint, face, or device PIN",
+                    onSuccess = {
+                        lockError = null
+                        isUnlocked = true
+                    },
+                    onError = { msg -> lockError = msg },
+                )
+            }
+
+            LaunchedEffect(reminderSettings.appLockEnabled, isUnlocked) {
+                if (reminderSettings.appLockEnabled && !isUnlocked && AppLockHelper.canAuthenticate(applicationContext)) {
+                    triggerAppUnlock()
+                }
+            }
+
+            SmsListTheme(darkTheme = darkTheme) {
                 var showOpening by rememberSaveable { mutableStateOf(shouldPlayOpening) }
                 var activeTabName by rememberSaveable { mutableStateOf(MainTab.TODAY.name) }
                 var overlayName by rememberSaveable { mutableStateOf(OverlayScreen.NONE.name) }
@@ -180,25 +232,29 @@ class MainActivity : ComponentActivity() {
                 }
 
                 var now by remember { mutableStateOf(LocalDateTime.now()) }
-                val reminderSettings by remember { ReminderPreferences.observe(applicationContext) }
-                    .collectAsState(initial = ReminderSettings())
 
                 val lifecycleOwner = LocalLifecycleOwner.current
                 val scope = rememberCoroutineScope()
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            now = LocalDateTime.now()
-                            scope.launch {
-                                val settings = ReminderPreferences.get(applicationContext)
-                                ReminderNotificationHelper.ensureChannels(applicationContext, settings)
-                                ReminderAlarmScheduler.reconcileAllFutureAlarms(
-                                    context = applicationContext,
-                                    db = db,
-                                    settings = settings,
-                                    recalculateWallClock = false,
-                                )
+                        when (event) {
+                            Lifecycle.Event.ON_RESUME -> {
+                                now = LocalDateTime.now()
+                                scope.launch {
+                                    val settings = ReminderPreferences.get(applicationContext)
+                                    ReminderNotificationHelper.ensureChannels(applicationContext, settings)
+                                    ReminderAlarmScheduler.reconcileAllFutureAlarms(
+                                        context = applicationContext,
+                                        db = db,
+                                        settings = settings,
+                                        recalculateWallClock = false,
+                                    )
+                                }
                             }
+                            Lifecycle.Event.ON_STOP -> {
+                                isUnlocked = false
+                            }
+                            else -> Unit
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -414,8 +470,11 @@ class MainActivity : ComponentActivity() {
                             selectedTaskId = null
                             overlayName = OverlayScreen.NONE.name
                         }
-                        OverlayScreen.CATEGORIES, OverlayScreen.REMINDER_SETUP -> {
+                        OverlayScreen.CATEGORIES, OverlayScreen.SETTINGS -> {
                             overlayName = OverlayScreen.NONE.name
+                        }
+                        OverlayScreen.REMINDER_SETUP -> {
+                            overlayName = OverlayScreen.SETTINGS.name
                         }
                         OverlayScreen.NONE -> {
                             activeTabName = MainTab.TODAY.name
@@ -428,7 +487,12 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
                 ) {
-                    if (showOpening) {
+                    if (reminderSettings.appLockEnabled && !isUnlocked) {
+                        AppLockGateScreen(
+                            onUnlockClick = { triggerAppUnlock() },
+                            errorMessage = lockError,
+                        )
+                    } else if (showOpening) {
                         SmOpeningScreen(onFinished = { showOpening = false })
                     } else {
                         when (overlay) {
@@ -504,7 +568,7 @@ class MainActivity : ComponentActivity() {
                                                     },
                                                     onRescheduleRequest = { target -> rescheduleTarget = target },
                                                     onOpenRemindersSetup = {
-                                                        overlayName = OverlayScreen.REMINDER_SETUP.name
+                                                        overlayName = OverlayScreen.SETTINGS.name
                                                     },
                                                 )
                                             }
@@ -868,10 +932,20 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
+                            OverlayScreen.SETTINGS -> {
+                                SettingsScreen(
+                                    settings = reminderSettings,
+                                    onBack = { overlayName = OverlayScreen.NONE.name },
+                                    onOpenRemindersSetup = {
+                                        overlayName = OverlayScreen.REMINDER_SETUP.name
+                                    },
+                                )
+                            }
+
                             OverlayScreen.REMINDER_SETUP -> {
                                 ReminderSetupScreen(
                                     settings = reminderSettings,
-                                    onBack = { overlayName = OverlayScreen.NONE.name },
+                                    onBack = { overlayName = OverlayScreen.SETTINGS.name },
                                 )
                             }
                         }
@@ -1050,9 +1124,19 @@ private fun NavTabButton(
             ),
             modifier = modifier
                 .heightIn(min = 48.dp)
-                .semantics { this.selected = true },
+                .semantics {
+                    this.selected = true
+                    contentDescription = label
+                },
         ) {
-            Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     } else {
         OutlinedButton(
@@ -1062,13 +1146,18 @@ private fun NavTabButton(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = modifier
                 .heightIn(min = 48.dp)
-                .semantics { this.selected = false },
+                .semantics {
+                    this.selected = false
+                    contentDescription = label
+                },
         ) {
             Text(
                 text = label,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 12.sp,
                 maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

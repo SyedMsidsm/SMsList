@@ -99,6 +99,27 @@
 
     <string name="reminders_setup_title">Reminders &amp; sound</string>
     <string name="action_reminders_setup">Reminders</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance_desc">Strictly monochrome in all themes.</string>
+    <string name="theme_system">Follow device</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="action_open_reminders_setup">Open reminders &amp; sound</string>
+    <string name="settings_privacy_lock">Privacy &amp; app lock</string>
+    <string name="settings_app_lock_title">App lock (Fingerprint / PIN)</string>
+    <string name="settings_app_lock_desc">Require device unlock when opening Sms List.</string>
+    <string name="settings_hide_recents_title">Hide in Recents screen</string>
+    <string name="settings_hide_recents_desc">Blank app preview in Android recent apps (FLAG_SECURE).</string>
+    <string name="settings_data_transfer">Offline Export &amp; Import</string>
+    <string name="settings_data_transfer_desc">Save or restore all tasks, categories, repeats, and reminders using a local JSON file. No internet or cloud account.</string>
+    <string name="action_export_json">Export JSON</string>
+    <string name="action_import_json">Import JSON</string>
+    <string name="app_lock_gate_title">Sms List is locked</string>
+    <string name="app_lock_gate_subtitle">Use fingerprint, face, or device PIN to continue.</string>
+    <string name="action_unlock">Unlock</string>
+    <string name="cd_prev_month">Previous month</string>
+    <string name="cd_next_month">Next month</string>
     <string name="label_reminders">Reminders</string>
     <string name="value_no_reminders">No reminders set</string>
     <string name="channel_reminders_sound">Task reminders</string>

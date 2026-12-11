@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -21,6 +22,9 @@ interface TaskDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(task: TaskEntity)
+
+    @Upsert
+    suspend fun upsertAll(tasks: List<TaskEntity>)
 
     @Update
     suspend fun update(task: TaskEntity)
@@ -70,8 +74,14 @@ interface CategoryDao {
     @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<CategoryEntity>>
 
+    @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE ASC")
+    suspend fun getAll(): List<CategoryEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(category: CategoryEntity)
+
+    @Upsert
+    suspend fun upsertAll(categories: List<CategoryEntity>)
 
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteById(id: String)
@@ -90,6 +100,9 @@ interface RecurringSeriesDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(series: RecurringSeriesEntity)
+
+    @Upsert
+    suspend fun upsertAll(series: List<RecurringSeriesEntity>)
 
     @Update
     suspend fun update(series: RecurringSeriesEntity)
@@ -130,6 +143,9 @@ interface OccurrenceDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAllIgnore(occurrences: List<TaskOccurrenceEntity>)
 
+    @Upsert
+    suspend fun upsertAll(occurrences: List<TaskOccurrenceEntity>)
+
     @Update
     suspend fun update(occurrence: TaskOccurrenceEntity)
 
@@ -156,6 +172,12 @@ interface OccurrenceDao {
 interface ReminderDao {
     @Query("SELECT * FROM reminders ORDER BY triggerAtEpochMs ASC")
     fun observeAll(): Flow<List<ReminderEntity>>
+
+    @Query("SELECT * FROM reminders ORDER BY triggerAtEpochMs ASC")
+    suspend fun getAll(): List<ReminderEntity>
+
+    @Upsert
+    suspend fun upsertAll(reminders: List<ReminderEntity>)
 
     @Query("SELECT * FROM reminders WHERE occurrenceId = :occurrenceId ORDER BY triggerAtEpochMs ASC")
     fun observeForOccurrence(occurrenceId: String): Flow<List<ReminderEntity>>
